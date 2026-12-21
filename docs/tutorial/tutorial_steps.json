@@ -1,0 +1,652 @@
+{
+  "version": 1,
+  "rules": "10th Anniversary, Off-Shore Bank on",
+  "players": 3,
+  "you": "blue",
+  "bots": [
+    "red",
+    "yellow"
+  ],
+  "note": "Triggers are plain-language for now; convert each to an engine event + condition (see tutorial.md, 'Building it into the simulator').",
+  "steps": [
+    {
+      "id": "1.1",
+      "chapter": "Chapter 1: The goal and the board",
+      "trigger": "Game loads",
+      "highlight": "Whole table",
+      "text": "Welcome to Container. You run a shipping company. Whoever has the most money at the end wins.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "1.2",
+      "chapter": "Chapter 1: The goal and the board",
+      "trigger": "After 1.1",
+      "highlight": "Your board, bottom half",
+      "text": "This is your factory district. Factories make containers, and you set their prices here.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "1.3",
+      "chapter": "Chapter 1: The goal and the board",
+      "trigger": "After 1.2",
+      "highlight": "Your board, top half",
+      "text": "This is your harbor district. Containers you buy from other players’ factories wait here for a ship.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "1.4",
+      "chapter": "Chapter 1: The goal and the board",
+      "trigger": "After 1.3",
+      "highlight": "Your ship, then Container Island",
+      "text": "This is your ship. It carries up to 5 containers to Container Island, where they’re sold at auction.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "1.5",
+      "chapter": "Chapter 1: The goal and the board",
+      "trigger": "After 1.4",
+      "highlight": "Arrow path: Red factory, your harbor, Yellow ship, island",
+      "text": "The catch: you can never buy or ship your own containers. Every container changes hands on the way to the island, and each sale is someone’s profit.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "1.6",
+      "chapter": "Chapter 1: The goal and the board",
+      "trigger": "After 1.5",
+      "highlight": "Off-Shore Bank board",
+      "text": "This is the Off-Shore Bank. It lends money and runs side auctions. We’ll come back to it in Chapter 6.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "1.7",
+      "chapter": "Chapter 1: The goal and the board",
+      "trigger": "After 1.6",
+      "highlight": "Action bar",
+      "text": "Each turn you take 2 actions: Build, Produce, Factory Purchase, Harbor Purchase, Sail, Reprice, or Call Bank. You can repeat an action, except Produce and Call Bank.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "2.1",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "Your first turn starts",
+      "highlight": "Produce button",
+      "text": "Let’s make some containers. Take the Produce action.",
+      "requires": "Click Produce",
+      "tip": false
+    },
+    {
+      "id": "2.2",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "Produce starts",
+      "highlight": "$1 moving to Yellow (player on your right)",
+      "text": "Producing costs $1 in union wages, paid to the player on your right. It’s $1 no matter how many containers you make.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "2.3",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "Containers appear",
+      "highlight": "Your factory and the new container",
+      "text": "Each factory makes 1 container of its color. You have 1 factory, so you get 1 container.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "2.4",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "After 2.3",
+      "highlight": "Factory price lots $1 to $4",
+      "text": "Now set a price by placing it in a lot. Opponents pay you that price to buy it. Try $2.",
+      "requires": "Drag the container to the $2 lot",
+      "tip": false
+    },
+    {
+      "id": "2.5",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "After 2.4",
+      "highlight": "Storage limit track",
+      "text": "Your factory can hold 2 containers per factory. When it’s full, you can’t produce more until someone buys.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "2.6",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "Red buys your container on its turn",
+      "highlight": "$2 moving from Red to you",
+      "text": "Red bought your container for $2. You spent $1 on wages, so that’s $1 profit.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "2.7",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "after 2.6",
+      "highlight": "Factory price lots",
+      "text": "Tip: Cheap containers sell fast but earn little. Expensive ones may sit unsold, and an unsold factory can’t produce.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "2.8",
+      "chapter": "Chapter 2: Producing and pricing",
+      "trigger": "Your second turn",
+      "highlight": "Build button, factory track",
+      "text": "More factories mean more containers per Produce, in more colors. Each new factory costs more than the last and must be a new color.",
+      "requires": "Build a factory (or Continue)",
+      "tip": false
+    },
+    {
+      "id": "3.1",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "Your turn after Chapter 2",
+      "highlight": "Red’s factory lots",
+      "text": "Red has cheap containers in its factory. Buy some with a Factory Purchase.",
+      "requires": "Click Factory Purchase, pick Red",
+      "tip": false
+    },
+    {
+      "id": "3.2",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "Purchase screen opens",
+      "highlight": "Red’s $1 and $2 lots",
+      "text": "You can buy any number from one opponent per action, up to your harbor’s free space. They arrive by truck right away.",
+      "requires": "Buy 1 container from the $2 lot",
+      "tip": false
+    },
+    {
+      "id": "3.3",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "Containers reach your harbor",
+      "highlight": "Harbor price lots",
+      "text": "It now sits in your harbor. Set a higher price than you paid. That markup is your profit when a ship buys them.",
+      "requires": "Place it in the $4 lot",
+      "tip": false
+    },
+    {
+      "id": "3.4",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "After 3.3",
+      "highlight": "Warehouse track and storage limit",
+      "text": "Each warehouse you build raises your harbor’s storage limit by 1. You can have up to 5.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "3.5",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "Yellow docks at your harbor",
+      "highlight": "Yellow ship at your dock",
+      "text": "Yellow sailed to your harbor and is buying. Ships buy from harbors, never from factories.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "3.6",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "Yellow pays",
+      "highlight": "Cash moving to you",
+      "text": "You paid $2 for that container and sold it for $4. That’s the middleman’s margin.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "3.7",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "after 3.6",
+      "highlight": "Your harbor lots",
+      "text": "Tip: A full harbor at high prices earns nothing. If ships keep sailing past you, use Reprice to drop a price.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "3.8",
+      "chapter": "Chapter 3: Buying into your harbor",
+      "trigger": "when your harbor is full and no ship has bought for 2 rounds",
+      "highlight": "Reprice button",
+      "text": "Tip: Reprice rearranges one district’s prices. It’s usually better done for free during a Produce or Purchase action.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "4.1",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Your turn after Chapter 3",
+      "highlight": "Your ship, the ocean",
+      "text": "Time to ship. Moving between boards takes 2 Sail actions: one out to the ocean, one to where you’re going.",
+      "requires": "Click Sail, pick Ocean",
+      "tip": false
+    },
+    {
+      "id": "4.2",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Ship reaches the ocean",
+      "highlight": "Red’s harbor",
+      "text": "Now sail to Red’s harbor. When you arrive, you can buy containers there as a free action.",
+      "requires": "Sail to Red’s harbor",
+      "tip": false
+    },
+    {
+      "id": "4.3",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Ship docks at Red",
+      "highlight": "Red’s harbor lots, ship slots",
+      "text": "Buy containers and load them on your ship. It holds 5 at most, and you can never unload them except at the island.",
+      "requires": "Buy 3 containers",
+      "tip": false
+    },
+    {
+      "id": "4.4",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Your next turn",
+      "highlight": "Ship, Container Island",
+      "text": "Sail out, then to Container Island. Arriving there starts a delivery auction and ends your turn.",
+      "requires": "Sail to Ocean, then Island",
+      "tip": false
+    },
+    {
+      "id": "4.5",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Auction starts",
+      "highlight": "Red and Yellow bid boxes",
+      "text": "Your opponents each secretly bid cash for your whole shipload. You don’t bid.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "4.6",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Bids revealed",
+      "highlight": "Highest bid",
+      "text": "Red bid $9 and Yellow bid $6. Red’s bid is the highest.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "4.7",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "After 4.6",
+      "highlight": "Accept and Buy out buttons",
+      "text": "If you accept, Red pays you $9 and the government pays you another $9. That’s $18 for one delivery.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "4.8",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "After 4.7",
+      "highlight": "Buy out button",
+      "text": "Or buy them yourself by paying $9 to the Off-Shore Bank. Then the containers score for you instead.",
+      "requires": "Click Accept",
+      "tip": false
+    },
+    {
+      "id": "4.9",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Containers move to Red’s scoring area",
+      "highlight": "Red’s island area",
+      "text": "The containers now belong to Red and will count toward Red’s final score.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "4.10",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "First time you bid in someone else’s auction",
+      "highlight": "Your bid box, bluff cards",
+      "text": "Your turn to bid. Bids are secret. You can add $0 bluff cards so others can’t count your cash.",
+      "requires": "Place a bid",
+      "tip": false
+    },
+    {
+      "id": "4.11",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "Two players tie for top bid",
+      "highlight": "Runoff panel",
+      "text": "It’s a tie. The tied players each secretly add more cash. If they tie again, the deliverer picks the winner.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "4.12",
+      "chapter": "Chapter 4: Ships and delivery auctions",
+      "trigger": "after 4.9",
+      "highlight": "Your cash total",
+      "text": "Tip: Because of the government subsidy, delivering is often the best money in the game. The buyer pays half of what you earn.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "5.1",
+      "chapter": "Chapter 5: Your secret scoring card",
+      "trigger": "Before your first bid (just before 4.10)",
+      "highlight": "Your scoring card",
+      "text": "This is your secret scoring card. It says what each color on the island is worth to you at the end. Nobody else can see it.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "5.2",
+      "chapter": "Chapter 5: Your secret scoring card",
+      "trigger": "After 5.1",
+      "highlight": "The incoming load, with your card values beside it",
+      "text": "Add up what this load is worth to you, using your card. Bid less than that, or you’re overpaying.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "5.3",
+      "chapter": "Chapter 5: Your secret scoring card",
+      "trigger": "After 5.2",
+      "highlight": "Your card’s second row",
+      "text": "This is your two-value color. Each one is worth $10 if you own at least one container of every color on the island, and $5 if you don’t.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "5.4",
+      "chapter": "Chapter 5: Your secret scoring card",
+      "trigger": "First time any color reaches 3 in your scoring area",
+      "highlight": "Your scoring area, that color",
+      "text": "Careful: at the end, your most common color is thrown away and scores $0. Don’t collect too many of one color.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "5.5",
+      "chapter": "Chapter 5: Your secret scoring card",
+      "trigger": "After 5.4",
+      "highlight": "Tie case example",
+      "text": "If two colors tie for most common, you choose which to throw away. But if your two-value color is one of them, you must discard it.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "5.6",
+      "chapter": "Chapter 5: Your secret scoring card",
+      "trigger": "when a load contains your two-value color",
+      "highlight": "Load, your card",
+      "text": "Tip: Other players don’t know your card. A load with your two-value color may be worth far more to you than to them.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "5.7",
+      "chapter": "Chapter 5: Your secret scoring card",
+      "trigger": "whenever you deliver",
+      "highlight": "Opponents’ scoring areas",
+      "text": "Tip: Watch what each opponent collects. A player who keeps bidding high for one color probably has it as their two-value color.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "6.1",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "First time your cash drops below $5",
+      "highlight": "Loan pile",
+      "text": "Short on cash? Take a $10 loan from the Bank at any time, even during someone else’s turn. You can hold 2 loans at most.",
+      "requires": "Take a loan (or Continue)",
+      "tip": false
+    },
+    {
+      "id": "6.2",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "Start of your next turn with a loan",
+      "highlight": "$1 moving to Bank cash lots",
+      "text": "Each loan costs $1 interest at the start of every turn. That interest goes into the Bank’s cash lots, which players can win.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "6.3",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "After 6.2",
+      "highlight": "Repay option",
+      "text": "Repay a loan by paying back the full $10 on your turn. Any loan left at the end costs you $11.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "6.4",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "Tutorial seed: Bank container lot III holds 2 containers",
+      "highlight": "Bank container lots",
+      "text": "The Bank auctions containers for cash, and cash for containers. Take Call Bank to start an auction.",
+      "requires": "Click Call Bank, pick a container lot",
+      "tip": false
+    },
+    {
+      "id": "6.5",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "Bid screen",
+      "highlight": "Cash bid tile",
+      "text": "Put your cash bid on the tile. That cash is locked until you’re outbid or you win.",
+      "requires": "Bid $3",
+      "tip": false
+    },
+    {
+      "id": "6.6",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "After 6.5",
+      "highlight": "Turn order",
+      "text": "If nobody outbids you before your next turn, you win. Every new bid restarts that clock.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "6.7",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "You win at the start of your turn",
+      "highlight": "Your Bank holding area",
+      "text": "You won. The containers wait in your holding area at the Bank. Sail there to load them for free, then deliver them like any other load.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "6.8",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "After 6.7",
+      "highlight": "Bank lots refilling",
+      "text": "Your $3 was paid into the Bank’s cash lots, $1 at a time starting from lot I. Those lots are now worth more for the next cash auction.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "6.9",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "when your factory is full and nobody is buying",
+      "highlight": "Bank cash lots, container bid tile",
+      "text": "Tip: You can bid containers instead of cash on a Bank cash lot. It turns unsold stock into money.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "6.10",
+      "chapter": "Chapter 6: The Off-Shore Bank and loans",
+      "trigger": "Default case: you can’t pay interest with 2 loans",
+      "highlight": "Your scoring area, Bank container lots",
+      "text": "You defaulted. The Bank seizes a container for each unpaid loan, starting with your island scoring area.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.1",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "First time any color’s supply drops to 2 or fewer",
+      "highlight": "Container supply",
+      "text": "Watch the supply. The game ends when any 2 colors run out, after that player finishes their turn.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.2",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "One color is empty",
+      "highlight": "Supply, the next-lowest color",
+      "text": "One color is gone. When a second runs out, the game ends. Plan your last deliveries now.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.3",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "after 7.2",
+      "highlight": "Your ship and harbor",
+      "text": "Tip: Near the end, containers left in your factory score $0. Containers in your harbor score $2, and on your ship or in the Bank holding area $3.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "7.4",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "Game ends",
+      "highlight": "Bank board",
+      "text": "Any Bank auction still running is won by the current top bidder.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.5",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "Scoring step 1",
+      "highlight": "Your scoring area, most common color",
+      "text": "Step 1: Your most common color on the island is thrown away.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.6",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "Scoring step 2",
+      "highlight": "Your card, remaining containers",
+      "text": "Step 2: The rest are scored with your card. Your two-value color is checked for one of every color.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.7",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "Scoring step 3",
+      "highlight": "Ship, holding area, harbor, factory",
+      "text": "Step 3: Leftover containers: $3 on your ship or at the Bank, $2 in your harbor, $0 in your factory.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.8",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "Scoring step 4",
+      "highlight": "Your loan cards",
+      "text": "Step 4: Each loan you still hold costs $11.",
+      "requires": null,
+      "tip": false
+    },
+    {
+      "id": "7.9",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "Scoring step 5",
+      "highlight": "Score table",
+      "text": "Step 5: Add up your cash. Most money wins. A tie goes to whoever has the most containers left in their factory.",
+      "requires": "Show results",
+      "tip": false
+    },
+    {
+      "id": "7.10",
+      "chapter": "Chapter 7: Game end and final scoring",
+      "trigger": "Results screen",
+      "highlight": "Each player’s breakdown",
+      "text": "Here’s where each player’s money came from. Compare your delivery income with your factory and harbor sales.",
+      "requires": "Replay or Exit",
+      "tip": false
+    },
+    {
+      "id": "T.1",
+      "chapter": "Strategy tip popups",
+      "trigger": "Your factory has been full for 2 of your turns",
+      "highlight": null,
+      "text": "Nobody is buying. Drop your prices, or bid your stock on a Bank cash lot.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.2",
+      "chapter": "Strategy tip popups",
+      "trigger": "An opponent’s harbor holds 4+ containers priced at $3 or less",
+      "highlight": null,
+      "text": "Cheap load available. A full ship from one harbor saves you sailing actions.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.3",
+      "chapter": "Strategy tip popups",
+      "trigger": "You hold $15+ and haven’t bought anything for 3 turns",
+      "highlight": null,
+      "text": "Idle cash earns nothing. Buy into your harbor, build, or load your ship.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.4",
+      "chapter": "Strategy tip popups",
+      "trigger": "You are about to bid more than the load is worth on your card",
+      "highlight": null,
+      "text": "This bid is higher than the load is worth to you. You’d lose money even if you win.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.5",
+      "chapter": "Strategy tip popups",
+      "trigger": "An opponent wins 2 auctions in a row with high bids",
+      "highlight": null,
+      "text": "That player is paying top price. Deliver to them while they’re buying.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.6",
+      "chapter": "Strategy tip popups",
+      "trigger": "You own every color but one on the island",
+      "highlight": null,
+      "text": "One more color makes each two-value container worth $10 instead of $5.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.7",
+      "chapter": "Strategy tip popups",
+      "trigger": "You build your 3rd factory before your 2nd warehouse",
+      "highlight": null,
+      "text": "Lots of production needs buyers. Make sure opponents have harbor space for your goods.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.8",
+      "chapter": "Strategy tip popups",
+      "trigger": "Accepting a bid would hand the leader a load of their likely two-value color",
+      "highlight": null,
+      "text": "Consider buying out. Paying the Bank can be cheaper than feeding the leader.",
+      "requires": null,
+      "tip": true
+    },
+    {
+      "id": "T.9",
+      "chapter": "Strategy tip popups",
+      "trigger": "You have 2 loans and less than $3",
+      "highlight": null,
+      "text": "You’re close to defaulting. The Bank would take containers from your island score first.",
+      "requires": null,
+      "tip": true
+    }
+  ]
+}

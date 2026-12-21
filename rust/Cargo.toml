@@ -1,0 +1,18 @@
+[package]
+name = "container_sim"
+version = "0.1.0"
+edition = "2024"
+description = "Headless simulator for the board game Container (10th Anniversary rules + Classic variant)"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "container-sim"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false
