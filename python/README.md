@@ -8,8 +8,8 @@ optionally `matplotlib` for `replay --plot`.
 cd python
 python -m venv .venv; .venv\Scripts\python -m pip install pytest
 .venv\Scripts\python -m pytest -q
-.venv\Scripts\python -m container_sim run --lineup producer,trader,producer,trader --games 200
-.venv\Scripts\python -m container_sim game --lineup random,producer,trader --seed 4 --log game.json --show
+.venv\Scripts\python -m container_sim run --lineup producer-v0,trader-v0,producer-v0,trader-v0 --games 200
+.venv\Scripts\python -m container_sim game --lineup random,producer-v0,trader-v0 --seed 4 --log game.json --show
 .venv\Scripts\python -m container_sim replay game.json          # interactive: Enter/n, p, g N, e, q
 .venv\Scripts\python -m container_sim replay game.json --dump   # every turn as text
 ```
@@ -32,7 +32,7 @@ class MyBot(Bot):
     # auction_bid, tiebreak_extra, choose_tie_winner, accept_or_buyout, manage_loans,
     # choose_seizure, choose_discard_tie  (see container_sim/bot.py)
 
-bots = [MyBot(), make_bot("producer"), make_bot("trader")]
+bots = [MyBot(), make_bot("producer-v0"), make_bot("trader-v0")]
 print(play_game(bots, seed=1, options=GameOptions()).summary_json())
 ```
 
@@ -70,4 +70,4 @@ bid (`Bot.auction_bluffs`, `Bot.tiebreak_bluffs`) and choose which cards make up
 (`Bot.bid_makeup`, default fewest cards). The public information is the number of cards:
 `view.hand_cards(p)` and, during an auction, `view.bid_cards`. The board shows each player's
 card count, and the event log records `bid_cards` and `bluffs` for every delivery. The
-`bluffer` bot plays like `trader` but adds 0-2 random bluff cards to every bid. See RULES.md.
+`bluffer` bot plays like `trader-v0` but adds 0-2 random bluff cards to every bid. See RULES.md.

@@ -617,6 +617,6 @@ fn bluffs_do_not_change_scores_and_cash_matches_hand() {
             }
             r.scores.iter().map(|s| s.total).collect::<Vec<_>>()
         };
-        assert_eq!(run(["trader", "trader", "producer"]), run(["bluffer", "bluffer", "producer"]));
+        assert_eq!(run(["trader-v0", "trader-v0", "producer"]), run(["bluffer", "bluffer", "producer"]));
     }
 }

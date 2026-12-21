@@ -95,7 +95,7 @@ def test_winning_cards_go_to_deliverer():
 
 
 def test_cash_matches_hand_all_game():
-    bots = [make_bot(n, bot_seed(3, s)) for s, n in enumerate(["bluffer", "random", "producer", "trader"])]
+    bots = [make_bot(n, bot_seed(3, s)) for s, n in enumerate(["bluffer", "random", "producer-v0", "trader-v0"])]
     res = play_game(bots, 3, GameOptions(log=True))
     for e in res.log:
         if "state" in e:
@@ -113,8 +113,8 @@ def test_bluffs_do_not_change_scores():
 
     total_bluffs = 0
     for seed in range(5):
-        plain, b0 = run(["trader", "trader", "producer"], seed)
-        bluff, b1 = run(["bluffer", "bluffer", "producer"], seed)
+        plain, b0 = run(["trader-v0", "trader-v0", "producer-v0"], seed)
+        bluff, b1 = run(["bluffer", "bluffer", "producer-v0"], seed)
         assert plain == bluff and b0 == 0
         total_bluffs += b1
     assert total_bluffs > 0  # the bluffer really bluffs

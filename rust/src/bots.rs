@@ -5,13 +5,21 @@ use crate::bot::Bot;
 use crate::model::*;
 use crate::rng::SplitMix64;
 
-pub const BOT_NAMES: [&str; 4] = ["random", "producer", "trader", "bluffer"];
+/// Every bot name `make_bot` knows. The strategy bots live in `crate::strategies`; the original
+/// producer and trader heuristics (the ones mirrored in Python) stay available as `-v0`.
+/// `bluffer` is trader-v0 plus random $0 bluff cards (also mirrored in Python).
+pub const BOT_NAMES: [&str; 9] = [
+    "random", "producer", "trader", "shipper", "collector", "balanced", "producer-v0", "trader-v0", "bluffer",
+];
 
 pub fn make_bot(name: &str, seed: u64) -> Option<Box<dyn Bot>> {
+    if let Some(b) = crate::strategies::make_strategy(name) {
+        return Some(b);
+    }
     match name {
         "random" => Some(Box::new(RandomBot::new(seed))),
-        "producer" => Some(Box::new(ProducerBot)),
-        "trader" => Some(Box::new(TraderBot)),
+        "producer-v0" => Some(Box::new(ProducerBot)),
+        "trader-v0" => Some(Box::new(TraderBot)),
         "bluffer" => Some(Box::new(Bluffer::new(TraderBot, "bluffer", seed))),
         _ => None,
     }
@@ -262,7 +270,7 @@ pub struct ProducerBot;
 
 impl Bot for ProducerBot {
     fn name(&self) -> String {
-        "producer".into()
+        "producer-v0".into()
     }
     fn choose_action(&mut self, view: &PlayerView, legal: &[Action]) -> usize {
         let me = view.player();
@@ -313,7 +321,7 @@ pub struct TraderBot;
 
 impl Bot for TraderBot {
     fn name(&self) -> String {
-        "trader".into()
+        "trader-v0".into()
     }
     fn choose_action(&mut self, view: &PlayerView, legal: &[Action]) -> usize {
         let me = view.player();

@@ -2,7 +2,7 @@
 
     from container_sim import play_game, make_bot, GameOptions, bot_seed
     seed = 42
-    bots = [make_bot(n, bot_seed(seed, s)) for s, n in enumerate(["random", "producer", "trader"])]
+    bots = [make_bot(n, bot_seed(seed, s)) for s, n in enumerate(["random", "producer-v0", "trader-v0"])]
     result = play_game(bots, seed, GameOptions(log=True))
 """
 

@@ -190,7 +190,7 @@ class ProducerBot(Bot):
     by lowering prices, and ships with its spare action."""
 
     def name(self):
-        return "producer"
+        return "producer-v0"
 
     def choose_action(self, view, legal):
         me = view.player
@@ -231,7 +231,7 @@ class TraderBot(Bot):
     Bank container lots."""
 
     def name(self):
-        return "trader"
+        return "trader-v0"
 
     def choose_action(self, view, legal):
         me = view.player
@@ -290,6 +290,11 @@ class BlufferBot(TraderBot):
 
 BOTS = {
     "random": RandomBot,
+    # The original heuristics, mirrored exactly from Rust (same names there). Rust's plain
+    # "producer"/"trader" are the newer strategy bots (rust/src/strategies), not ported to Python;
+    # here "producer"/"trader" are kept as aliases of the -v0 bots.
+    "producer-v0": lambda seed=0: ProducerBot(),
+    "trader-v0": lambda seed=0: TraderBot(),
     "producer": lambda seed=0: ProducerBot(),
     "trader": lambda seed=0: TraderBot(),
     "bluffer": BlufferBot,

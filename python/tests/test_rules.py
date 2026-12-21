@@ -322,7 +322,7 @@ def test_enumerate_purchases_order():
 
 @pytest.mark.parametrize("ruleset", ["anniversary", "classic"])
 def test_games_finish_deterministic_and_conserving(ruleset):
-    lineup = ["random", "producer", "trader", "random", "trader"]
+    lineup = ["random", "producer-v0", "trader-v0", "random", "trader-v0"]
     for n in (3, 4, 5):
         for seed in range(3):
             def make():
@@ -342,6 +342,6 @@ def test_games_finish_deterministic_and_conserving(ruleset):
 def test_heuristic_bots_finish_games():
     stalled = 0
     for seed in range(20):
-        bots = [make_bot(n, bot_seed(seed, s)) for s, n in enumerate(["producer", "trader", "producer", "trader"])]
+        bots = [make_bot(n, bot_seed(seed, s)) for s, n in enumerate(["producer-v0", "trader-v0", "producer-v0", "trader-v0"])]
         stalled += play_game(bots, seed, GameOptions()).stalled
     assert stalled == 0

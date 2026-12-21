@@ -21,6 +21,7 @@ pub mod model;
 pub mod money;
 pub mod rng;
 pub mod runner;
+pub mod strategies;
 
 #[cfg(test)]
 mod tests;
