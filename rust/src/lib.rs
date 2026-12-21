@@ -20,6 +20,7 @@ pub mod json;
 pub mod model;
 pub mod rng;
 pub mod runner;
+pub mod strategies;
 
 #[cfg(test)]
 mod tests;

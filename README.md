@@ -36,7 +36,7 @@ cargo test --release
 ### Run it
 
 ```bash
-# List the available bots (currently: random, producer, trader)
+# List the available bots (random, producer, trader, shipper, collector, balanced, plus the original producer-v0 and trader-v0)
 cargo run --release -- bots
 
 # Simulate 1,000 games with seat rotation, then print win rates with 95% CIs
