@@ -1,0 +1,6 @@
+rust/target/
+python/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+out/

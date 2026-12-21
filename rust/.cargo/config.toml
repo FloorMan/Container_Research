@@ -1,0 +1,5 @@
+# This machine has the MSVC linker but no Windows SDK, so build for the GNU
+# target (the crate has zero dependencies, so no host build scripts are needed).
+# On a machine with a working MSVC toolchain you can delete this file.
+[build]
+target = "x86_64-pc-windows-gnu"
