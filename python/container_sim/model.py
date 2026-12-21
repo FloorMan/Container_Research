@@ -35,8 +35,8 @@ MAX_WAREHOUSES = 5
 MAX_FACTORIES = 4
 SHIP_CAPACITY = 5
 MAX_SHIPS_PER_HARBOR = 4
-WAREHOUSE_COST = [0, 4, 5, 6, 7]  # GUESS: classic track, indexed by warehouses owned
-FACTORY_COST = [0, 6, 9, 12]  # GUESS: classic track, indexed by factories owned
+WAREHOUSE_COST = [0, 4, 5, 6, 7]  # rulebook p.8 track, indexed by warehouses owned
+FACTORY_COST = [0, 6, 9, 12]  # rulebook p.8 track, indexed by factories owned
 PRICE_RANGE = {"factory": (1, 4), "harbor": (2, 6)}
 NUM_BANK_LOTS = 3
 BANK_CASH_LOTS_START = [1, 2, 3]
@@ -44,13 +44,14 @@ BANK_CASH_LOTS_START = [1, 2, 3]
 TWO_VALUE = -1
 TWO_VALUE_HIGH = 10
 TWO_VALUE_LOW = 5
-# GUESS: Latin-square rotation of {10, 10/5, 6, 4, 2}; columns follow COLOUR_NAMES.
+# Columns follow COLOUR_NAMES. Cards 0-2 are printed in the 10th Anniversary rulebook (final
+# scoring example); cards 3-4 are the only completion that keeps the deck a Latin square.
 SCORING_CARDS = [
-    [4, 6, 2, TWO_VALUE, 10],
-    [2, 4, 10, 6, TWO_VALUE],
-    [10, 2, TWO_VALUE, 4, 6],
-    [TWO_VALUE, 10, 6, 2, 4],
-    [6, TWO_VALUE, 4, 10, 2],
+    [6, 2, 4, TWO_VALUE, 10],
+    [4, 10, 2, 6, TWO_VALUE],
+    [10, 6, TWO_VALUE, 2, 4],
+    [TWO_VALUE, 4, 6, 10, 2],
+    [2, TWO_VALUE, 10, 4, 6],
 ]
 
 CONTAINERS_PER_COLOUR = {

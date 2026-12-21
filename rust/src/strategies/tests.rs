@@ -154,14 +154,14 @@ fn strategies_are_deterministic() {
 #[test]
 fn island_estimate_rules() {
     use super::common::island_estimate;
-    let card = SCORING_CARDS[0]; // [4, 6, 2, two-value(red), 10]
+    let card = SCORING_CARDS[0]; // [6, 2, 4, two-value(red), 10]
     // Empty island is worth nothing.
     assert_eq!(island_estimate(&card, &[0; 5]), 0.0);
     // All five colours: two-value red is worth $10; a full island (>= 6) discards the most
     // common colour (green, 2 x $10).
     let v = island_estimate(&card, &[1, 1, 1, 1, 2]);
-    assert_eq!(v, 4.0 + 6.0 + 2.0 + 10.0 + 20.0 - 20.0);
+    assert_eq!(v, 6.0 + 2.0 + 4.0 + 10.0 + 20.0 - 20.0);
     // The two-value colour is discarded when it ties for most common.
     let v = island_estimate(&card, &[2, 2, 0, 2, 0]);
-    assert_eq!(v, 8.0 + 12.0 + 2.0 * 8.0 - 2.0 * 8.0);
+    assert_eq!(v, 12.0 + 4.0 + 2.0 * 8.0 - 2.0 * 8.0);
 }

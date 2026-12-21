@@ -370,11 +370,11 @@ class BoardCanvas(tk.Canvas):
         self.rrect(520, 108, 740, 140, r=8, fill="#E05A47", outline="white", width=2)
         self.text(630, 124, "CONTAINER ISLAND", size=15, bold=True, fill="white")
         # palm trees and a compass for decoration
-        for (px, py) in ((430, 160), (835, 420), (455, 470)):
+        for (px, py) in ((430, 160), (838, 165), (845, 395)):
             self.line([px, py + 18, px + 2, py], fill="#7B5A33", width=3)
             for dx, dy in ((-12, -4), (12, -4), (-8, -10), (8, -10)):
                 self.line([px + 2, py, px + 2 + dx, py + dy + 6], fill="#2F7D32", width=3, smooth=True)
-        self._compass(812, 160, 24)
+        self._compass(440, 410, 22)
         n = len(s["players"])
         centres = HEX_CENTRES.get(n, HEX_CENTRES[5])
         for i, p in enumerate(s["players"]):
@@ -952,6 +952,39 @@ def _plain_pattern(p: dict) -> str:
     return k.replace("_", " ").capitalize()
 
 
+def nice_action(a, st, names) -> str:
+    """A legal action as a button label."""
+    k = a.kind
+    pl = st.players[st.current]
+
+    def items():
+        return ", ".join(f"{g.count} {COLOUR_NAMES[g.colour]} @ ${g.price}" for g in a.items)
+
+    if k == "pass":
+        return "Pass"
+    if k == "build_warehouse":
+        return f"Build a warehouse (${WAREHOUSE_COST[min(pl.warehouses, len(WAREHOUSE_COST) - 1)]})"
+    if k == "build_factory":
+        return f"Build a {COLOUR_NAMES[a.colour]} factory (${FACTORY_COST[min(len(pl.factories), len(FACTORY_COST) - 1)]})"
+    if k == "produce":
+        return f"Produce {', '.join(COLOUR_NAMES[c] for c in a.colours)} (pay ${M.PRODUCE_WAGE} wage)"
+    if k == "factory_purchase":
+        return f"Buy from {names[a.seller]}'s factory: {items()}"
+    if k == "harbor_purchase":
+        return f"Buy at {names[a.seller]}'s harbor: {items()}"
+    if k == "reprice":
+        return f"Reprice your {a.district} district"
+    if k == "sail":
+        to = a.to
+        where = {"ocean": "the ocean", "island": "Container Island (deliver!)", "bank": "the Off-Shore Bank"}.get(to[0])
+        return "Sail to " + (where or f"{names[to[1]]}'s harbor")
+    if k == "call_bank":
+        kind, lot = a.lot
+        what = f"${a.bid}" if kind == "container" else f"{a.bid} container(s)"
+        return f"Call the Bank: bid {what} on {kind} lot {ROMAN[lot]}"
+    return name_players(str(a), names)
+
+
 def plain_move(move: dict) -> str:
     """A required tutorial move in plain words."""
     if "action" in move:
@@ -1077,8 +1110,8 @@ def _make_gui_blue():
     from .model import LoanDecision
     from .tutorial import DISPLAY, NAMES, SCRIPT_BIDS, BluePlayer, _Scripted, describe_move, match_action
 
-    def nice(a) -> str:
-        return name_players(str(a), DISPLAY).replace("P0's", "your")
+    def nice(a, st) -> str:
+        return nice_action(a, st, DISPLAY)
 
     class GuiBluePlayer(BluePlayer):
         """Blue for the graphical tutorial: moves are clicked instead of typed."""
@@ -1099,7 +1132,7 @@ def _make_gui_blue():
                         extra.append((f"Repay a loan (${M.LOAN_AMOUNT})", "repay"))
                 prompt = (f"Your action ({view.state.actions_left} left this turn). Cash ${pl.cash}, "
                           f"loans {pl.loans}.")
-                res = ui.choose(prompt, [nice(a) for a in legal], allowed, extra, hint)
+                res = ui.choose(prompt, [nice(a, view.state) for a in legal], allowed, extra, hint)
                 if res == "auto":
                     return auto
                 if res in ("take", "repay"):

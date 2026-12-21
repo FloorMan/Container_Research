@@ -44,8 +44,9 @@ made for simulation are marked **SIM**.
 * Harbor district: prices $2-$6, storage 1 per warehouse.
 * Any number of containers per price lot; only total storage is limited.
 * Max 4 factories (all different colours), max 5 warehouses.
-* Build costs (**GUESS**, classic tracks): factories FREE, $6, $9, $12 and warehouses FREE, $4, $5,
-  $6, $7 — the cost of the next one depends on how many you own. Paid to the supply.
+* Build costs (printed on the player-board building tracks, rulebook p.4 and p.8): factories FREE,
+  $6, $9, $12 and warehouses FREE, $4, $5, $6, $7 — the cost of the next one depends on how many
+  you own. Paid to the supply.
 * A factory can only be built if the supply still has one of that colour; a warehouse only if the
   warehouse supply is not empty.
 
@@ -121,8 +122,8 @@ delivery subsidy come from the supply.
 
 ### Money cards
 
-* Cash is held as cards. Denominations: $1, $2, $5 (the starting cards) and **GUESS** $10 and $20
-  for larger amounts. Players can make change with the supply at any time, so any payment up to
+* Cash is held as cards. Denominations: $1, $2, $5 (the starting cards), $10 and $20 (all five are
+  shown in the component photo of the 141 cash cards). Players can make change with the supply at any time, so any payment up to
   the cash in hand is possible.
 * **SIM card handling** (identical in Rust and Python, `money.rs` / `money.py`): a payment uses
   the fewest cards from hand that add up exactly; if no exact set exists, the smallest card above
@@ -186,17 +187,19 @@ normally and flagged `stalled`.
 
 ### Scoring cards (data: `SCORING_CARDS`)
 
-Columns are blue, white, yellow, red, green; `10/5` is the two-value colour. **GUESS:** values
-{10, 10/5, 6, 4, 2} assigned as a Latin square, so every colour takes every value on exactly one
-card (the only known real card is the classic example: $10, two-value, $6, $4, $2).
+Columns are blue, white, yellow, red, green; `10/5` is the two-value colour. Every card has the
+values $10, 10/5, $6, $4, $2. Cards 0-2 are the three cards printed in the rulebook's final scoring
+example (p.19). Cards 3-4 are **deduced**: they are the only two cards that complete the deck as a
+Latin square (every colour takes every value on exactly one card), which the three real cards
+are consistent with.
 
-| card | blue | white | yellow | red  | green |
-|------|------|-------|--------|------|-------|
-| 0    | 4    | 6     | 2      | 10/5 | 10    |
-| 1    | 2    | 4     | 10     | 6    | 10/5  |
-| 2    | 10   | 2     | 10/5   | 4    | 6     |
-| 3    | 10/5 | 10    | 6      | 2    | 4     |
-| 4    | 6    | 10/5  | 4      | 10   | 2     |
+| card | blue | white | yellow | red  | green | source |
+|------|------|-------|--------|------|-------|--------|
+| 0    | 6    | 2     | 4      | 10/5 | 10    | rulebook (purple player) |
+| 1    | 4    | 10    | 2      | 6    | 10/5  | rulebook (orange player) |
+| 2    | 10   | 6     | 10/5   | 2    | 4     | rulebook (blue player) |
+| 3    | 10/5 | 4     | 6      | 10   | 2     | deduced |
+| 4    | 2    | 10/5  | 10     | 4    | 6     | deduced |
 
 ## Information
 
@@ -214,16 +217,17 @@ Delivery-auction bids are collected without revealing earlier bids.
 
 ## List of GUESS rules
 
-1. Build-cost tracks: factories FREE/6/9/12, warehouses FREE/4/5/6/7.
-2. Starting warehouses come out of the warehouse supply.
-3. Produce requires producing at least 1 container.
-4. Sailing to Container Island requires at least 1 container on the ship.
-5. An empty Bank lot cannot be auctioned.
-6. Outbid container bids return to their districts at their previous prices.
-7. Bank payments start at lot I for every payment; container placement order is fixed
+1. Starting warehouses come out of the warehouse supply.
+2. Produce requires producing at least 1 container.
+3. Sailing to Container Island requires at least 1 container on the ship.
+4. An empty Bank lot cannot be auctioned.
+5. Outbid container bids return to their districts at their previous prices.
+6. Bank payments start at lot I for every payment; container placement order is fixed
    (factory-first, by colour/price) rather than chosen.
-8. A deliverer who cannot afford the buy-out must accept.
-9. Containers reserved as Bank bids cannot be seized.
-10. Scoring-card values other than the known example card (Latin-square rotation).
-11. Money denominations above $5 ($10 and $20), and the deterministic way cards are picked for
-    payments and change (see Money cards).
+7. A deliverer who cannot afford the buy-out must accept.
+8. Containers reserved as Bank bids cannot be seized.
+9. The deterministic way money cards are picked for payments and change (see Money cards).
+
+Settled from the rulebook (v8) since earlier versions of this file: the building-track costs
+(confirmed), the $10 and $20 money cards (confirmed) and the scoring cards (three printed, two
+deduced as above).

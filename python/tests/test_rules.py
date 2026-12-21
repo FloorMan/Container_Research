@@ -280,18 +280,18 @@ def test_scoring():
     p.holding = [0, 1, 0, 0, 0]
     p.loans = 1
     s = g.score_player(0)
-    assert s.discarded == 3 and s.island_value == 40 and s.total == 10 + 40 + 4 + 3 + 3 - 11
+    assert s.discarded == 3 and s.island_value == 44 and s.total == 10 + 44 + 4 + 3 + 3 - 11
     p.cash, p.loans, p.cargo, p.holding = 0, 0, [0] * 5, [0] * 5
     p.harbor.clear()
     p.island = [4, 1, 1, 2, 1]
-    assert g.score_player(0).island_value == 6 + 2 + 20 + 10
+    assert g.score_player(0).island_value == 2 + 4 + 20 + 10
     p.island = [4, 0, 1, 2, 1]
-    assert g.score_player(0).island_value == 2 + 10 + 10
+    assert g.score_player(0).island_value == 4 + 10 + 10
     g = game_with([Scripted(discard=4), Scripted(), Scripted()])
     g.state._cards = [0, 1, 2]
     g.state.players[0].island = [2, 0, 0, 0, 2]
     s = g.score_player(0)
-    assert s.discarded == 4 and s.island_value == 8
+    assert s.discarded == 4 and s.island_value == 12
 
 
 def test_end_trigger():
