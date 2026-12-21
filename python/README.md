@@ -16,7 +16,32 @@ python -m venv .venv; .venv\Scripts\python -m pip install pytest
 
 Logs written by the Rust CLI (`container-sim game ... --log x.json`) replay the same way.
 
-## Writing a bot
+## Graphical board (desktop window)
+
+Tkinter, part of the standard library, so there is nothing extra to install. The window draws the
+whole table: supply, player boards (harbor and factory districts, warehouses, factories, storage
+lots and prices), ships, Container Island with each player's scoring area, the Off-Shore Bank
+(lots, auctions, holding areas), money cards, $0 bluff cards, loans and scoring cards.
+
+```powershell
+python -m container_sim gui                                   # start menu
+python -m container_sim tutorial --gui                        # tutorial, you click the moves
+python -m container_sim tutorial --gui --mode watch           # tutorial, a bot plays Blue
+python -m container_sim replay game.json --gui                # any saved log (Python or Rust)
+python -m container_sim game --lineup producer,trader,bluffer --seed 4 --gui   # move by move
+```
+
+* **Replay:** play/pause, speed, step buttons, a slider, the arrow keys / Home / End / Space, a
+  "show secret cards" switch and a final score table. Saved logs step turn by turn; `game --gui`
+  records a snapshot after every move. Rust-only strategy bots (balanced, shipper, ...) can be
+  watched by writing a log with the Rust CLI and opening it with `replay --gui`.
+* **Tutorial:** the same steps as the text tutorial appear as textbox popups with the relevant
+  areas outlined in gold. In play mode your legal moves are buttons in the right panel (the move
+  the tutorial wants is highlighted), with price spinners, bid boxes and loan buttons. Watch mode
+  has an auto-continue switch and a speed slider. At the end you can save the log or open it as a
+  replay.
+
+
 
 ```python
 from container_sim import Bot, play_game, make_bot, bot_seed, GameOptions

@@ -1254,6 +1254,7 @@ class TutorialWindow:
         self.reply_q = None
         self.cards = None
         self.final_scores = None
+        self._dirty = False
 
         main = tk.Frame(self.top, bg="#1C3550")
         main.pack(fill="both", expand=True)
@@ -1354,8 +1355,13 @@ class TutorialWindow:
             while True:
                 kind, data, q = self.inbox.get_nowait()
                 getattr(self, "_on_" + kind)(data, q)
+                if q is not None:  # a question: draw it now, the engine waits for the answer
+                    break
         except queue.Empty:
             pass
+        if self._dirty:
+            self._dirty = False
+            self._render()
         self.top.after(30, self._poll)
 
     def _render(self):
@@ -1382,7 +1388,7 @@ class TutorialWindow:
                 and self.director.required is None):
             self._hide_popup()
         self._add_lines(data["lines"])
-        self._render()
+        self._dirty = True
 
     def _on_popup(self, data, q):
         self.snap = data["snap"]
@@ -1458,7 +1464,7 @@ class TutorialWindow:
             self.popup_frame = None
         self.highlight = set()
         self.move_box.config(highlightthickness=0)
-        self._render()
+        self._dirty = True
 
     # ---- move panel
     def _clear_panel(self):
