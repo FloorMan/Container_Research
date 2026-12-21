@@ -103,6 +103,8 @@ SCRIPT = {
     20: {"red": [{"kind": "pass"}, {"kind": "pass"}]},
     21: {"yellow": [{"kind": "pass"}, {"kind": "pass"}]},
 }
+SCRIPT_LAST_TURN = max(SCRIPT)
+SCRIPT_GRACE_TURNS = 6
 # Factory/harbor prices set by the scripted bots (new containers; existing ones keep their price).
 SCRIPT_PRICES = {"red": {"factory": 2, "harbor": 3}, "yellow": {"factory": 2, "harbor": 4}, "you": {"factory": 2, "harbor": 4}}
 # Delivery bids while scripted: {deliverer: {bidder: bid}}.
@@ -524,6 +526,10 @@ class _Scripted(Bot):
         return f"tutorial-{self.who}"
 
     def scripted_pattern(self, view):
+        if self.d.scripted and view.state.turn > SCRIPT_LAST_TURN + SCRIPT_GRACE_TURNS:
+            # The player's own choices took the game off the script (e.g. a different bid kept
+            # their cash too high for step 6.1): stop scripting rather than pass forever.
+            self.d.scripted = False
         if not self.d.scripted:
             return None
         plan = SCRIPT.get(view.state.turn, {}).get(self.who)
