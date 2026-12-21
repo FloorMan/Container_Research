@@ -103,8 +103,8 @@ seq("4.8", after("4.7"), ["actions"], {"accept": True},
     template="Or buy them yourself by paying ${price} to the Off-Shore Bank. Then the containers score for you instead.")
 seq("4.9", {"event": "delivery", "seller": "you", "accepted": True}, ["red.island"],
     template="The containers now belong to {winner_name} and will count toward {winner_name}'s final score.")
-seq("4.10", {"event": "delivery_start", "bidder": "you"}, ["you.cash"], {"bid": {}},
-    note="Bluff cards are not simulated; the bid is a number.")
+seq("4.10", {"event": "delivery_start", "bidder": "you"}, ["you.cash", "you.bluff"], {"bid": {}},
+    note="Bluff cards are simulated: you bid an amount, then add 0-2 $0 bluff cards. Others see only the number of facedown cards.")
 cond("4.11", {"event": "delivery_bids", "condition": "tie"}, ["island"])
 seq("4.12", after("4.9"), ["you.cash"])
 # Chapter 5

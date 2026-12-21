@@ -54,7 +54,7 @@ def _area_hit(highlight, who: str, part: str, seat: int, n: int) -> bool:
         keys.add(f"opponents.{part}")
     if part == "island":
         keys.add("island")
-    if part in ("cash", "loans", "card"):
+    if part in ("cash", "loans", "card", "bluff"):
         keys.add(f"{who}.header")
     return bool(keys & set(highlight))
 
@@ -96,10 +96,14 @@ def render_snapshot(snap: dict, bots: list = None, cards: list = None, color: bo
         who = names[i] if names else f"p{i}"
         label = f"P{i}" + (f" {names[i]}" if names else "") + (f" ({bots[i]})" if bots else "")
         marker = "*" if i == snap["current"] else " "
-        add(f"{marker}{label}  ${p['cash']}  loans {p['loans']}  warehouses {p['warehouses']}  "
+        hand = ""
+        if "hand" in p:
+            nb = p.get("bluff", 0)
+            hand = f" [{sum(p['hand']) + nb} cards" + (f": {sum(p['hand'])} + {nb} bluff" if nb else "") + "]"
+        add(f"{marker}{label}  ${p['cash']}{hand}  loans {p['loans']}  warehouses {p['warehouses']}  "
             f"factories {''.join(_c(f, color) for f in p['factories'])}"
             + (f"   card {card_str(cards[i], color)}" if cards else ""),
-            any(_area_hit(hl, who, part, i, n) for part in ("cash", "loans", "card")))
+            any(_area_hit(hl, who, part, i, n) for part in ("cash", "loans", "card", "bluff")))
         add(f"    factory: {groups_str(p['factory'], color)}", _area_hit(hl, who, "factory", i, n))
         add(f"    harbor : {groups_str(p['harbor'], color)}", _area_hit(hl, who, "harbor", i, n))
         add(f"    ship   : at {loc_str(p['ship'])}, cargo {counts_str(p['cargo'], color)}",
@@ -165,7 +169,15 @@ def describe_event(e: dict) -> str:
         got = f"${g}" if isinstance(g, int) else counts_str(g)
         return f"P{e['player']} wins {e['lot']['kind']} lot {ROMAN[e['lot']['lot']]} for {e['bid']}: gets {got}"
     if t == "delivery":
-        bids = ", ".join(f"P{s}:${b}" for s, b in e["bids"])
+        cards = dict((s, c) for s, c in e.get("bid_cards", []))
+        bl = dict((s, c) for s, c in e.get("bluffs", []))
+
+        def _cards(s):
+            if s not in cards:
+                return ""
+            return f" ({cards[s]} card{'s' if cards[s] != 1 else ''}" + (f", {bl[s]} bluff" if bl.get(s) else "") + ")"
+
+        bids = ", ".join(f"P{s}:${b}{_cards(s)}" for s, b in e["bids"])
         extra = (" extras " + ", ".join(f"P{s}:+${b}" for s, b in e["extras"])) if e["extras"] else ""
         how = "accepts" if e["accepted"] else "buys out"
         return (f"Delivery by P{e['seller']} of {counts_str(e['lot'])}: bids {bids}{extra}; "

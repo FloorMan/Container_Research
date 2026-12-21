@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import model as M
+from . import money
 from .bot import Bot
 from .bots import ProducerBot, TraderBot, heuristic_value, lot_value
 from .engine import Game, GameResult
@@ -58,7 +59,7 @@ def tutorial_state(seed: int = 2026, options: Optional[GameOptions] = None) -> G
     for c in SEAT_COLOUR:
         factories_left[c] -= 1
         supply[c] -= 1
-        p = Player(factories=[c])
+        p = Player(factories=[c], bluff=money.BLUFF_CARDS)
         p.factory.add(c, 2, 1)
         players.append(p)
     lots = [[0] * NUM_COLOURS for _ in range(M.NUM_BANK_LOTS)]
@@ -106,6 +107,11 @@ SCRIPT = {
 SCRIPT_PRICES = {"red": {"factory": 2, "harbor": 3}, "yellow": {"factory": 2, "harbor": 4}, "you": {"factory": 2, "harbor": 4}}
 # Delivery bids while scripted: {deliverer: {bidder: bid}}.
 SCRIPT_BIDS = {"you": {"red": 9, "yellow": 6}, "yellow": {"you": 4, "red": 2}, "red": {"you": 0, "yellow": 0}}
+# $0 bluff cards added to scripted bids (seller -> bidder -> count). Bids use the fewest cards
+# from the bidder's hand: on your first load Red bids $9 in 5 cards ($2+$2+$2+$2+$1) and Yellow
+# $6 in 2 cards ($5+$1) plus one bluff card. At Yellow's delivery (step 4.10) Blue's watch-mode
+# bid is $4 ($2+$2) plus one bluff card.
+SCRIPT_BLUFFS = {"you": {"yellow": 1}, "red": {"you": 2, "yellow": 1}, "yellow": {"you": 1}}
 
 
 def _loc_name(loc: tuple) -> str:
@@ -148,7 +154,7 @@ def describe_move(move: Optional[dict]) -> str:
     if "accept" in move:
         return "accept the bid" if move["accept"] else "buy out"
     if "bid" in move:
-        return "place a bid"
+        return "place a bid (you may add up to 2 $0 bluff cards)"
     if "loan" in move:
         return "take a loan"
     return "Continue"
@@ -552,6 +558,11 @@ class _Scripted(Bot):
             return self.fallback.auction_bid(view, lot)
         return SCRIPT_BIDS.get(NAMES[lot.seller], {}).get(self.who, 0)
 
+    def auction_bluffs(self, view, lot, bid):
+        if not self.d.scripted:
+            return self.fallback.auction_bluffs(view, lot, bid)
+        return SCRIPT_BLUFFS.get(NAMES[lot.seller], {}).get(self.who, 0)
+
     def accept_or_buyout(self, view, lot, top_bid, top_bidder):
         if not self.d.scripted:
             return self.fallback.accept_or_buyout(view, lot, top_bid, top_bidder)
@@ -697,10 +708,22 @@ class BluePlayer(_Scripted):
                 bid = self.fallback.auction_bid(view, lot)
         else:
             bid = self._ask_int(f"Your secret bid (cash ${view.player.cash}): ", 0, max(view.player.cash, 0))
+        self._bid_required = req is not None
         if req is not None:
             self.d.move_done()
         self.d.on_event({"type": "your_bid", "bid": bid, "value": lot_value(view, lot.containers)})
         return bid
+
+    def auction_bluffs(self, view, lot, bid):
+        """Bluff cards: up to 2 $0 cards in your facedown bid (step 4.10)."""
+        have = view.player.bluff
+        if have <= 0:
+            return 0
+        if self.watch or (self.d.scripted and not getattr(self, "_bid_required", False)):
+            if self.d.scripted:
+                return SCRIPT_BLUFFS.get(NAMES[lot.seller], {}).get("you", 0)
+            return self.fallback.auction_bluffs(view, lot, bid)
+        return self._ask_int(f"Add $0 bluff cards to your facedown bid (0-{have}): ", 0, have)
 
     def _ask_int(self, prompt, lo, hi):
         while True:

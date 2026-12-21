@@ -18,6 +18,7 @@ pub mod bots;
 pub mod engine;
 pub mod json;
 pub mod model;
+pub mod money;
 pub mod rng;
 pub mod runner;
 

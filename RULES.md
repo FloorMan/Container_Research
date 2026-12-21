@@ -25,9 +25,10 @@ made for simulation are marked **SIM**.
 * Factories per colour in the supply: 2 / 3 / 4 (3 / 4 / 5 players).
 * Warehouses in the supply: 12 / 16 / 20. **GUESS:** each player's starting warehouse is taken
   from this supply.
-* Each player starts with $20, 1 warehouse, 1 factory, 1 container of the factory's colour in
-  the $2 factory lot, and the ship in the ocean. Starting factory colours are dealt randomly and
-  are all different. Bluff cards are ignored (**SIM**: they have no game effect).
+* Each player starts with $20 as money cards (five $1, five $2, one $5), 1 warehouse, 1 factory,
+  1 container of the factory's colour in the $2 factory lot, and the ship in the ocean. Starting
+  factory colours are dealt randomly and are all different.
+* **Anniversary only:** each player also takes 2 **bluff cards** ($0). Classic has none.
 * Each player gets one secret final scoring card (dealt from 5 cards).
 * **Anniversary only — Bank setup:** take 1 container of each colour from the supply; 2 random ones
   go to container lot I, 1 to container lot II, the other 2 back to the supply. Cash lots I/II/III
@@ -118,11 +119,29 @@ Payments to the Bank: interest, delivery buy-outs (Anniversary), Bank auction wi
 seized containers. Payments to the supply: building costs, loan repayments. Loans and the
 delivery subsidy come from the supply.
 
+### Money cards
+
+* Cash is held as cards. Denominations: $1, $2, $5 (the starting cards) and **GUESS** $10 and $20
+  for larger amounts. Players can make change with the supply at any time, so any payment up to
+  the cash in hand is possible.
+* **SIM card handling** (identical in Rust and Python, `money.rs` / `money.py`): a payment uses
+  the fewest cards from hand that add up exactly; if no exact set exists, the smallest card above
+  $1 is changed ($2 → 1+1, $5 → 2+2+1, $10 → 5+5, $20 → 10+10) until one does. Money from the
+  supply or the Bank (loans, subsidy, cash lots) arrives as the fewest cards. Money paid by another
+  player (purchases, the produce wage, a delivery bid) arrives as the exact cards paid. A Bank
+  container-lot bid that is outbid is returned as the same cards.
+* Public information: how many cards each player holds (money + bluff cards), never the amount.
+
 ### Delivery auction
 
 * Every opponent (in turn order after the deliverer) may first take loans (even off-turn), then
   makes one secret bid of any cash in hand. **Classic:** the bid must be at least $1 unless the
   bidder has no cash. Bids are clamped to what the bidder can pay.
+* **Bluff cards (Anniversary):** a bid is a facedown stack of money cards, and the bidder may add
+  one or both $0 bluff cards to disguise how many cards they are bidding. A bid may be bluff cards
+  only (a $0 bid). Everyone sees each bid's card count before the reveal. After the reveal bluff
+  cards return to hand and can be reused, including in the runoff. They are worth nothing and
+  never count for scoring. The winner's money cards (bid plus runoff) go to the deliverer.
 * Highest bid wins. Ties: every tied player secretly adds extra money once; if still tied, the
   deliverer chooses among them.
 * The deliverer may take loans (not repay), then either
@@ -181,14 +200,15 @@ card (the only known real card is the classic example: $10, two-value, $6, $4, $
 
 ## Information
 
-**SIM:** bots see the whole public state, including everyone's cash (in the real game cash is
-hidden) and other players' holdings; only other players' scoring cards are hidden
-(`PlayerView::my_card` / `view.card`). Delivery-auction bids are collected without revealing
-earlier bids.
+Cash is hidden: the public information is each player's card count (`view.hand_cards(p)`) and,
+during a delivery auction, each facedown bid's card count (`view.bid_cards`); a player knows
+their own exact cash and cards. **SIM:** bots are handed the whole state, so the engine cannot
+stop a bot from reading other players' `cash` / `hand`; well-behaved bots use only the public
+counts above. Other players' scoring cards are hidden (`PlayerView::my_card` / `view.card`).
+Delivery-auction bids are collected without revealing earlier bids.
 
 ## Not implemented
 
-* Bluff cards (no mechanical effect).
 * The old (2007) "Domestic Sale" beginner rule from the earlier brief — not part of the
   10th Anniversary rules.
 
@@ -205,3 +225,5 @@ earlier bids.
 8. A deliverer who cannot afford the buy-out must accept.
 9. Containers reserved as Bank bids cannot be seized.
 10. Scoring-card values other than the known example card (Latin-square rotation).
+11. Money denominations above $5 ($10 and $20), and the deterministic way cards are picked for
+    payments and change (see Money cards).

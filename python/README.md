@@ -61,3 +61,13 @@ Steps are data: `docs/tutorial/tutorial_steps.json` keeps the original fields
 `mode` (sequence / conditional), `when` (engine event + condition), `move`,
 `optional`, `areas` and `template`. `docs/tutorial/add_triggers.py` regenerates
 them. Highlights are approximated in the text board (`=>` markers / dimming).
+
+## Money cards and bluff cards
+
+Cash is held as cards ($1, $2, $5, $10, $20), and under the 10th Anniversary rules everyone
+also has two $0 bluff cards. In a delivery auction a bot can add bluff cards to its facedown
+bid (`Bot.auction_bluffs`, `Bot.tiebreak_bluffs`) and choose which cards make up the bid
+(`Bot.bid_makeup`, default fewest cards). The public information is the number of cards:
+`view.hand_cards(p)` and, during an auction, `view.bid_cards`. The board shows each player's
+card count, and the event log records `bid_cards` and `bluffs` for every delivery. The
+`bluffer` bot plays like `trader` but adds 0-2 random bluff cards to every bid. See RULES.md.

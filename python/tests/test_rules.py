@@ -85,7 +85,7 @@ def test_scoring_cards_latin_square():
 def test_build_costs():
     g = game_with(scripted(3))
     st = g.state
-    st.players[0].cash = 100
+    st.players[0].set_cash(100)
     c = next(c for c in range(5) if c not in st.players[0].factories and st.factories_left[c] > 0)
     g.do_action(0, build_factory(c))
     assert st.players[0].cash == 94
@@ -94,9 +94,9 @@ def test_build_costs():
         g.do_action(0, BUILD_WAREHOUSE)
         assert before - st.players[0].cash == expect
     assert BUILD_WAREHOUSE not in legal_actions(st, 0)
-    st.players[0].cash = 8
+    st.players[0].set_cash(8)
     assert not any(a.kind == "build_factory" for a in legal_actions(st, 0))
-    st.players[0].cash = 9
+    st.players[0].set_cash(9)
     assert any(a.kind == "build_factory" for a in legal_actions(st, 0))
 
 
@@ -141,7 +141,7 @@ def test_sailing_and_harbor_purchase():
     assert sail(harbor(1)) in legal and sail(harbor(0)) not in legal
     assert sail(ISLAND) not in legal and sail(BANK) in legal
     st.players[1].harbor.add(2, 5, 6)
-    st.players[0].cash = 100
+    st.players[0].set_cash(100)
     g.do_action(0, sail(harbor(1)))
     legal = legal_actions(st, 0)
     assert sum(a.kind == "harbor_purchase" for a in legal) == 5
@@ -173,7 +173,7 @@ def test_delivery_buyout_pays_bank():
 
 def test_delivery_buyout_needs_cash():
     g = delivery("anniversary", [0, 30, 5], False)
-    g.state.players[1].cash = 30
+    g.state.players[1].set_cash(30)
     g.delivery_auction(0)
     assert g.state.players[1].island == [2, 1, 0, 0, 0] and g.state.players[0].cash == 80
 
@@ -196,13 +196,15 @@ def test_delivery_tie_extra():
 def test_interest_and_default():
     g = game_with(scripted(3))
     p = g.state.players[0]
-    p.loans, p.cash = 1, 0
+    p.loans = 1
+    p.set_cash(0)
     g.pay_interest(0)
     assert (p.loans, p.cash) == (2, 9) and g.state.bank.cash_lots == [2, 2, 3]
 
     g = game_with(scripted(3))
     p = g.state.players[0]
-    p.loans, p.cash = 2, 0
+    p.loans = 2
+    p.set_cash(0)
     p.island = [0, 1, 0, 0, 0]
     p.cargo = [0, 0, 3, 0, 0]
     before = total_containers(g.state)
@@ -213,7 +215,8 @@ def test_interest_and_default():
 
     g = game_with(scripted(3), "classic")
     p = g.state.players[0]
-    p.loans, p.cash = 2, 0
+    p.loans = 2
+    p.set_cash(0)
     g.pay_interest(0)
     assert g.state.removed == 1 and p.factory.total() == 0
     g.pay_interest(0)
@@ -270,7 +273,7 @@ def test_scoring():
     st = g.state
     st._cards = [0, 1, 2]
     p = st.players[0]
-    p.cash = 10
+    p.set_cash(10)
     p.island = [3, 1, 1, 3, 2]
     p.harbor.add(0, 3, 2)
     p.cargo = [1, 0, 0, 0, 0]

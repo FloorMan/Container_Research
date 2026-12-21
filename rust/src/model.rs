@@ -1,6 +1,7 @@
 //! Core data types: colours, stores, actions, game state, and the read-only PlayerView.
 
 use crate::json::Json;
+use crate::money::{self, Hand};
 
 pub type Colour = usize;
 pub const NUM_COLOURS: usize = 5;
@@ -324,7 +325,12 @@ impl Action {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Player {
+    /// Total cash; always equals the value of `hand` (cash is private information).
     pub cash: i32,
+    /// Money cards per denomination (money::DENOMS). Only the card count is public.
+    pub hand: Hand,
+    /// $0 bluff cards (2 under the 10th Anniversary rules, 0 in Classic). Never spent.
+    pub bluff: u8,
     pub loans: u8,
     pub warehouses: u8,
     /// Factory colours in build order (index 0 is the free starting factory).
@@ -340,6 +346,48 @@ pub struct Player {
 }
 
 impl Player {
+    /// Public information: number of cards in hand (money cards plus bluff cards).
+    pub fn hand_cards(&self) -> u32 {
+        money::count(&self.hand) + self.bluff as u32
+    }
+    /// Set cash outright (tests, custom setups): the hand becomes the fewest cards.
+    pub fn set_cash(&mut self, amount: i32) {
+        self.cash = amount;
+        self.hand = money::fewest(amount);
+    }
+    /// Receive `amount` from the supply/Bank as the fewest cards.
+    pub fn gain(&mut self, amount: i32) {
+        if amount <= 0 {
+            return;
+        }
+        self.cash += amount;
+        self.hand = money::add(&self.hand, &money::fewest(amount));
+    }
+    /// Receive exactly these cards (paid by another player).
+    pub fn gain_cards(&mut self, cards: &Hand) {
+        self.cash += money::value(cards);
+        self.hand = money::add(&self.hand, cards);
+    }
+    /// Pay `amount` (making change with the supply if needed); returns the cards handed over.
+    pub fn spend(&mut self, amount: i32) -> Hand {
+        if amount <= 0 {
+            return [0; 5];
+        }
+        if amount > money::value(&self.hand) {
+            let all = self.hand;
+            self.hand = [0; 5];
+            self.cash -= amount;
+            return all;
+        }
+        let cards = money::make_change(&mut self.hand, amount);
+        self.pay_cards(&cards);
+        cards
+    }
+    /// Hand over exactly these cards (must be in hand).
+    pub fn pay_cards(&mut self, cards: &Hand) {
+        self.hand = money::sub(&self.hand, cards);
+        self.cash -= money::value(cards);
+    }
     pub fn cargo_total(&self) -> u32 {
         self.cargo.iter().map(|&x| x as u32).sum()
     }
@@ -360,6 +408,8 @@ pub struct BankAuction {
     pub bid: u32,
     /// Containers bid on a cash lot: (district, colour, price). They still occupy storage.
     pub reserved: Vec<(District, Colour, u8)>,
+    /// Money cards on the bid tile (container lot); returned as-is if outbid.
+    pub cards: Hand,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -400,6 +450,8 @@ pub struct GameState {
     pub end_triggered: bool,
     /// Secret scoring card per seat (index into SCORING_CARDS). Not public: use PlayerView::my_card.
     pub(crate) cards: Vec<usize>,
+    /// Card count of each facedown bid in the running delivery auction (empty otherwise).
+    pub auction_cards: Vec<(usize, u32)>,
 }
 
 impl GameState {
@@ -473,6 +525,14 @@ impl<'a> PlayerView<'a> {
     }
     pub fn is_my_turn(&self) -> bool {
         self.state.current == self.me
+    }
+    /// Public: how many cards player `p` holds (money + bluff cards). Opponents' cash is private.
+    pub fn hand_cards(&self, p: usize) -> u32 {
+        self.state.players[p].hand_cards()
+    }
+    /// Public during a delivery auction (after the facedown bids are placed): (bidder, cards bid).
+    pub fn bid_cards(&self) -> &[(usize, u32)] {
+        &self.state.auction_cards
     }
 }
 

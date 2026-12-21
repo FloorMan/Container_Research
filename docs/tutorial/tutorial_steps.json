@@ -716,9 +716,10 @@
       },
       "optional": false,
       "areas": [
-        "you.cash"
+        "you.cash",
+        "you.bluff"
       ],
-      "note": "Bluff cards are not simulated; the bid is a number."
+      "note": "Bluff cards are simulated: you bid an amount, then add 0-2 $0 bluff cards. Others see only the number of facedown cards."
     },
     {
       "id": "4.11",

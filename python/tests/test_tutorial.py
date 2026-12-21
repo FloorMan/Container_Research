@@ -103,6 +103,8 @@ def test_play_mode_rejects_wrong_move_then_continues(data):
             return str((blue.last_allowed or [0])[0])
         if prompt.startswith("Your secret bid"):
             return "3"
+        if prompt.startswith("Add $0 bluff"):
+            return "1"
         if prompt.startswith("Type 'a'"):
             return "a"
         if prompt.startswith("Top bid"):
@@ -133,3 +135,15 @@ def test_rule_numbers_in_popups_come_from_engine(watch_run):
     texts = dict(ui.shown)
     # step 7.x scoring popups show actual final numbers (digits present)
     assert any(re.search(r"\$\d+", t) for sid, t in ui.shown if sid.startswith("7."))
+
+
+def test_step_4_10_bid_uses_bluff_cards(watch_run):
+    result, d, _ = watch_run
+    assert "4.10" in d.fired
+    deliveries = [e for e in result.log if e["type"] == "delivery"]
+    first_yours = deliveries[0]
+    assert first_yours["bids"] == [[1, 9], [2, 6]]
+    assert first_yours["bluffs"] == [[1, 0], [2, 1]]
+    yellow = next(e for e in deliveries if e["seller"] == 2)
+    assert dict(map(tuple, yellow["bluffs"]))[0] == 1  # Blue adds a bluff card at step 4.10
+    assert dict(map(tuple, yellow["bid_cards"]))[0] == 3

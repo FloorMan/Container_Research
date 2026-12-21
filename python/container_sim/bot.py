@@ -49,6 +49,20 @@ class Bot:
     def tiebreak_extra(self, view: PlayerView, lot: Lot, current_bid: int) -> int:
         return 0
 
+    def auction_bluffs(self, view: PlayerView, lot: Lot, bid: int) -> int:
+        """$0 bluff cards (0-2, 10th Anniversary only) to add to your facedown delivery bid so
+        others can't count your cash from the number of cards. Default: none."""
+        return 0
+
+    def bid_makeup(self, view: PlayerView, lot: Lot, bid: int):
+        """Money cards for a delivery bid (counts per money.DENOMS, in hand, summing to ``bid``).
+        None = fewest cards, making change with the supply."""
+        return None
+
+    def tiebreak_bluffs(self, view: PlayerView, lot: Lot, current_bid: int, extra: int) -> int:
+        """Bluff cards for your runoff bid; bluffs return after each reveal. Default: none."""
+        return 0
+
     def choose_tie_winner(self, view: PlayerView, lot: Lot, tied: list) -> int:
         return tied[0]
 

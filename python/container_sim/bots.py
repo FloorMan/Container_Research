@@ -271,10 +271,28 @@ class TraderBot(Bot):
         return accept_heuristic(view, lot, top_bid)
 
 
+class BlufferBot(TraderBot):
+    """Trader that adds a random 0-2 $0 bluff cards to every delivery bid and runoff bid
+    (its own RNG; otherwise plays exactly like the trader). Mirrors Rust ``Bluffer<TraderBot>``."""
+
+    def __init__(self, seed: int = 0):
+        self.rng = SplitMix64(seed)
+
+    def name(self):
+        return "bluffer"
+
+    def auction_bluffs(self, view, lot, bid):
+        return self.rng.below(3)
+
+    def tiebreak_bluffs(self, view, lot, current_bid, extra):
+        return self.rng.below(3)
+
+
 BOTS = {
     "random": RandomBot,
     "producer": lambda seed=0: ProducerBot(),
     "trader": lambda seed=0: TraderBot(),
+    "bluffer": BlufferBot,
 }
 
 

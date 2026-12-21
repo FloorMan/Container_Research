@@ -16,6 +16,7 @@ from .model import (
     call_bank, colour_name, factories_per_colour, factory_purchase, groups_json, harbor,
     harbor_purchase, loc_json, lot_json, produce, reprice, sail, warehouses_in_supply,
 )
+from . import money
 from .rng import SplitMix64
 
 
@@ -96,7 +97,7 @@ def new_state(num_players: int, seed: int, options: GameOptions) -> GameState:
     for c in colours[:n]:
         factories_left[c] -= 1
         supply[c] -= 1
-        pl = Player(factories=[c])
+        pl = Player(factories=[c], bluff=money.BLUFF_CARDS if options.ruleset == "anniversary" else 0)
         pl.factory.add(c, 2, 1)
         players.append(pl)
 
@@ -245,6 +246,8 @@ def snapshot(st: GameState) -> dict:
     players = [
         {
             "cash": pl.cash,
+            "hand": pl.hand[:],
+            "bluff": pl.bluff,
             "loans": pl.loans,
             "warehouses": pl.warehouses,
             "factories": [colour_name(c) for c in pl.factories],
@@ -419,11 +422,11 @@ class Game:
         repaid = 0
         if allow_repay:
             r = max(0, min(d.repay, pl.loans, max(pl.cash, 0) // LOAN_AMOUNT))
-            pl.cash -= LOAN_AMOUNT * r
+            pl.spend(LOAN_AMOUNT * r)
             pl.loans -= r
             repaid = r
         t = max(0, min(d.take, MAX_LOANS - pl.loans))
-        pl.cash += LOAN_AMOUNT * t
+        pl.gain(LOAN_AMOUNT * t)
         pl.loans += t
         if repaid > 0 or t > 0:
             self.log(_loan_event(p, t, repaid, False))
@@ -435,10 +438,10 @@ class Game:
         for _ in range(loans):
             if pl.cash < 1 and pl.loans < MAX_LOANS:
                 pl.loans += 1
-                pl.cash += LOAN_AMOUNT
+                pl.gain(LOAN_AMOUNT)
                 self.log(_loan_event(p, 1, 0, True))
             if pl.cash >= INTEREST_PER_LOAN:
-                pl.cash -= INTEREST_PER_LOAN
+                pl.spend(INTEREST_PER_LOAN)
                 self.pay_bank_cash(INTEREST_PER_LOAN)
                 paid += 1
             else:
@@ -518,17 +521,16 @@ class Game:
         if k == "pass":
             pass
         elif k == "build_warehouse":
-            pl.cash -= WAREHOUSE_COST[pl.warehouses]
+            pl.spend(WAREHOUSE_COST[pl.warehouses])
             pl.warehouses += 1
             st.warehouses_left -= 1
         elif k == "build_factory":
-            pl.cash -= FACTORY_COST[len(pl.factories)]
+            pl.spend(FACTORY_COST[len(pl.factories)])
             pl.factories.append(a.colour)
             st.factories_left[a.colour] -= 1
         elif k == "produce":
             right = st.right_of(p)
-            pl.cash -= PRODUCE_WAGE
-            st.players[right].cash += PRODUCE_WAGE
+            st.players[right].gain_cards(pl.spend(PRODUCE_WAGE))
             for c in a.colours:
                 st.supply[c] -= 1
                 pl.factory.add(c, 0, 1)
@@ -542,8 +544,7 @@ class Game:
             for g in a.items:
                 cost = g.price * g.count
                 seller.factory.remove(g.colour, g.price, g.count)
-                seller.cash += cost
-                pl.cash -= cost
+                seller.gain_cards(pl.spend(cost))
                 pl.harbor.add(g.colour, 0, g.count)
             self.reprice(p, "harbor")
         elif k == "harbor_purchase":
@@ -589,8 +590,7 @@ class Game:
         for g in items:
             cost = g.price * g.count
             s.harbor.remove(g.colour, g.price, g.count)
-            s.cash += cost
-            pl.cash -= cost
+            s.gain_cards(pl.spend(cost))
             pl.cargo[g.colour] += g.count
 
     def anchor_harbor(self, p: int, s: int) -> None:
@@ -633,14 +633,15 @@ class Game:
             outbid = old.holder
             q = st.players[old.holder]
             if old.lot[0] == "container":
-                q.cash += old.bid
+                q.gain_cards(old.cards)
             else:
                 for d, c, pr in old.reserved:
                     (q.factory if d == "factory" else q.harbor).add(c, pr, 1)
         reserved = []
+        cards = [0] * 5
         pl = st.players[p]
         if lot[0] == "container":
-            pl.cash -= bid
+            cards = pl.spend(bid)
         else:
             available = [("factory", c, pr) for c, pr in pl.factory.items()]
             available += [("harbor", c, pr) for c, pr in pl.harbor.items()]
@@ -658,7 +659,7 @@ class Game:
                 (pl.factory if d == "factory" else pl.harbor).remove(c, pr, 1)
                 reserved.append((d, c, pr))
             reserved.sort(key=lambda r: (r[0] == "harbor", r[1], r[2]))
-        bank.auctions.append(BankAuction(lot, p, bid, reserved))
+        bank.auctions.append(BankAuction(lot, p, bid, reserved, cards))
         self.log({
             "type": "bank_bid", "player": p, "lot": lot_json(lot), "bid": bid,
             "reserved": _reserved_json(reserved), "outbid": outbid,
@@ -680,7 +681,7 @@ class Game:
         else:
             amt = bank.cash_lots[lot[1]]
             bank.cash_lots[lot[1]] = 0
-            h.cash += amt
+            h.gain(amt)
             gained = amt
             self.pay_bank_containers([r[1] for r in a.reserved])
         self.log({"type": "bank_win", "player": a.holder, "lot": lot_json(lot), "bid": a.bid, "gained": gained})
@@ -694,23 +695,55 @@ class Game:
         classic = st.options.ruleset == "classic"
         self.hook("delivery_start", seller=seller, lot=lot)
         bids = []
+        # Facedown bids: money cards (kept in hand until paid) plus $0 bluff cards.
+        bid_hands = [[0] * 5 for _ in range(n)]
+        bluffs = []
+        st.auction_cards = []
         for k in range(1, n):
             b = (seller + k) % n
             self.loans(b, False)
             raw = int(self.bots[b].auction_bid(self._view(b), lot))
             cash = max(st.players[b].cash, 0)
             mn = 1 if classic and cash >= 1 else 0
-            bids.append((b, _clamp(raw, mn, cash)))
+            amount = _clamp(raw, mn, cash)
+            makeup = self.bots[b].bid_makeup(self._view(b), lot, amount)
+            bl = int(self.bots[b].auction_bluffs(self._view(b), lot, amount))
+            pl = st.players[b]
+            if (isinstance(makeup, (list, tuple)) and len(makeup) == 5
+                    and all(isinstance(x, int) and x >= 0 for x in makeup)
+                    and money.contains(pl.hand, makeup) and money.value(makeup) == amount):
+                cards = list(makeup)
+            else:
+                cards = money.make_change(pl.hand, amount)
+            bl = _clamp(bl, 0, pl.bluff)
+            bid_hands[b] = cards
+            bids.append((b, amount))
+            bluffs.append((b, bl))
+            st.auction_cards.append((b, money.count(cards) + bl))
+        bid_cards = [(b, c) for b, c in st.auction_cards]
         top = max(x[1] for x in bids)
         tied = [x[0] for x in bids if x[1] == top]
         extras = []
+        extra_cards = []
+        extra_hands = [[0] * 5 for _ in range(n)]
         if len(tied) == 1:
             winner, price = tied[0], top
         else:
             for t in tied:
                 e = int(self.bots[t].tiebreak_extra(self._view(t), lot, top))
                 room = max(st.players[t].cash - top, 0)
-                extras.append((t, _clamp(e, 0, room)))
+                e = _clamp(e, 0, room)
+                # Bluff cards come back after the reveal and may be reused in the runoff.
+                bl = int(self.bots[t].tiebreak_bluffs(self._view(t), lot, top, e))
+                pl = st.players[t]
+                bl = _clamp(bl, 0, pl.bluff)
+                rest = money.sub(pl.hand, bid_hands[t])
+                cards = money.make_change(rest, e)
+                pl.hand = money.add(bid_hands[t], rest)
+                extra_hands[t] = cards
+                extras.append((t, e))
+                extra_cards.append((t, money.count(cards) + bl))
+            st.auction_cards = extra_cards[:]
             top2 = max(x[1] for x in extras)
             tied2 = [x[0] for x in extras if x[1] == top2]
             if len(tied2) == 1:
@@ -730,18 +763,24 @@ class Game:
         cargo = sp.cargo
         sp.cargo = [0] * NUM_COLOURS
         if accept:
-            st.players[winner].cash -= price
-            sp.cash += 2 * price
+            # The winner's bid cards go to the deliverer; the Bank adds the same amount.
+            paid = money.add(bid_hands[winner], extra_hands[winner])
+            st.players[winner].pay_cards(paid)
+            sp.gain_cards(paid)
+            sp.gain(price)
             receiver = st.players[winner]
         else:
-            sp.cash -= price
+            sp.spend(price)
             self.pay_bank_cash(price)
             receiver = sp
+        st.auction_cards = []
         for c in range(NUM_COLOURS):
             receiver.island[c] += cargo[c]
         self.log({
             "type": "delivery", "seller": seller, "lot": cargo[:],
             "bids": [[s, b] for s, b in bids], "extras": [[s, b] for s, b in extras],
+            "bid_cards": [[s, c] for s, c in bid_cards], "bluffs": [[s, c] for s, c in bluffs],
+            "extra_cards": [[s, c] for s, c in extra_cards],
             "winner": winner, "price": price, "accepted": accept,
         })
 

@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import NamedTuple, Optional
 
+from . import money
+
 NUM_COLOURS = 5
 COLOUR_NAMES = ["blue", "white", "yellow", "red", "green"]
 
@@ -258,7 +260,9 @@ def call_bank(lot: tuple, bid: int) -> Action:
 
 @dataclass
 class Player:
-    cash: int = STARTING_CASH
+    cash: int = STARTING_CASH  # always equals money.value(hand); private information
+    hand: list = field(default_factory=lambda: money.STARTING_HAND[:])  # cards per money.DENOMS
+    bluff: int = 0  # $0 bluff cards (2 under the 10th Anniversary rules)
     loans: int = 0
     warehouses: int = 1
     factories: list = field(default_factory=list)  # build order; [0] is the free starting one
@@ -272,6 +276,44 @@ class Player:
     def cargo_total(self) -> int:
         return sum(self.cargo)
 
+    def hand_cards(self) -> int:
+        """Public: number of cards in hand (money cards plus bluff cards)."""
+        return money.count(self.hand) + self.bluff
+
+    def set_cash(self, amount: int) -> None:
+        """Set cash outright (tests, custom setups): the hand becomes the fewest cards."""
+        self.cash = amount
+        self.hand = money.fewest(amount)
+
+    def gain(self, amount: int) -> None:
+        """Receive ``amount`` from the supply/Bank as the fewest cards."""
+        if amount <= 0:
+            return
+        self.cash += amount
+        self.hand = money.add(self.hand, money.fewest(amount))
+
+    def gain_cards(self, cards) -> None:
+        """Receive exactly these cards (paid by another player)."""
+        self.cash += money.value(cards)
+        self.hand = money.add(self.hand, cards)
+
+    def spend(self, amount: int) -> list:
+        """Pay ``amount`` (making change if needed); returns the cards handed over."""
+        if amount <= 0:
+            return [0] * 5
+        if amount > money.value(self.hand):
+            allc = self.hand
+            self.hand = [0] * 5
+            self.cash -= amount
+            return allc
+        cards = money.make_change(self.hand, amount)
+        self.pay_cards(cards)
+        return cards
+
+    def pay_cards(self, cards) -> None:
+        self.hand = money.sub(self.hand, cards)
+        self.cash -= money.value(cards)
+
     def island_total(self) -> int:
         return sum(self.island)
 
@@ -280,7 +322,7 @@ class Player:
 
     def copy(self) -> "Player":
         return Player(
-            self.cash, self.loans, self.warehouses, self.factories[:], self.factory.copy(),
+            self.cash, self.hand[:], self.bluff, self.loans, self.warehouses, self.factories[:], self.factory.copy(),
             self.harbor.copy(), self.ship, self.cargo[:], self.island[:], self.holding[:],
         )
 
@@ -291,6 +333,7 @@ class BankAuction:
     holder: int
     bid: int  # cash (container lot) or number of containers (cash lot)
     reserved: list = field(default_factory=list)  # [(district, colour, price)]
+    cards: list = field(default_factory=lambda: [0] * 5)  # money cards on the bid tile
 
 
 @dataclass
@@ -324,6 +367,7 @@ class GameState:
     won_bank_this_turn: bool = False
     end_triggered: bool = False
     _cards: list = field(default_factory=list)  # secret; use PlayerView.card
+    auction_cards: list = field(default_factory=list)  # [(bidder, cards)] of facedown delivery bids
 
     def right_of(self, p: int) -> int:
         return (p + self.num_players - 1) % self.num_players
@@ -387,6 +431,16 @@ class PlayerView:
     @property
     def is_my_turn(self) -> bool:
         return self.state.current == self.me
+
+    def hand_cards(self, p: int) -> int:
+        """Public: cards player ``p`` holds (money + bluff). Opponents' cash is private: bots
+        should not read other players' ``cash``/``hand``."""
+        return self.state.players[p].hand_cards()
+
+    @property
+    def bid_cards(self) -> list:
+        """Public during a delivery auction: [(bidder, cards in the facedown bid)]."""
+        return self.state.auction_cards
 
 
 @dataclass

@@ -16,6 +16,8 @@ struct Scripted {
     accept: bool,
     take_loans: u8,
     discard: Option<Colour>,
+    bluffs: u8,
+    tie_bluffs: u8,
 }
 
 impl Bot for Scripted {
@@ -34,6 +36,12 @@ impl Bot for Scripted {
     }
     fn tiebreak_extra(&mut self, _v: &PlayerView, _l: &Lot, _b: i32) -> i32 {
         self.extra
+    }
+    fn auction_bluffs(&mut self, _v: &PlayerView, _l: &Lot, _b: i32) -> u8 {
+        self.bluffs
+    }
+    fn tiebreak_bluffs(&mut self, _v: &PlayerView, _l: &Lot, _b: i32, _e: i32) -> u8 {
+        self.tie_bluffs
     }
     fn accept_or_buyout(&mut self, _v: &PlayerView, _l: &Lot, _b: i32, _w: usize) -> bool {
         self.accept
@@ -113,7 +121,7 @@ fn scoring_cards_are_latin_square() {
 fn build_costs() {
     let mut g = game_with(scripted(3), Ruleset::Anniversary);
     let st = &mut g.state;
-    st.players[0].cash = 100;
+    st.players[0].set_cash(100);
     let c = (0..5).find(|c| !st.players[0].factories.contains(c) && st.factories_left[*c] > 0).unwrap();
     assert!(legal_actions(st, 0).contains(&Action::BuildFactory(c)));
     g.do_action(0, Action::BuildFactory(c));
@@ -126,9 +134,9 @@ fn build_costs() {
     assert_eq!(g.state.players[0].warehouses, 5);
     assert!(!legal_actions(&g.state, 0).contains(&Action::BuildWarehouse));
     // Factory cost needs cash: with $8 a third factory ($9) is not legal.
-    g.state.players[0].cash = 8;
+    g.state.players[0].set_cash(8);
     assert!(!legal_actions(&g.state, 0).iter().any(|a| matches!(a, Action::BuildFactory(_))));
-    g.state.players[0].cash = 9;
+    g.state.players[0].set_cash(9);
     assert!(legal_actions(&g.state, 0).iter().any(|a| matches!(a, Action::BuildFactory(_))));
 }
 
@@ -199,7 +207,7 @@ fn sailing_and_harbor_purchase() {
     assert!(!legal.contains(&Action::Sail(Loc::Island)), "GUESS: empty ship cannot deliver");
     assert!(legal.contains(&Action::Sail(Loc::Bank)));
     g.state.players[1].harbor.add(2, 5, 6);
-    g.state.players[0].cash = 100;
+    g.state.players[0].set_cash(100);
     g.do_action(0, Action::Sail(Loc::Harbor(1)));
     // Scripted harbor_purchase default buys nothing.
     assert_eq!(g.state.players[0].cargo_total(), 0);
@@ -249,7 +257,7 @@ fn delivery_auction_buyout_anniversary_pays_bank() {
 #[test]
 fn delivery_auction_buyout_needs_cash() {
     let mut g = setup_delivery(Ruleset::Anniversary, [0, 30, 5], false);
-    g.state.players[1].cash = 30;
+    g.state.players[1].set_cash(30);
     g.delivery_auction(0);
     assert_eq!(g.state.players[1].island, [2, 1, 0, 0, 0], "seller with $20 cannot buy out a $30 bid");
     assert_eq!(g.state.players[0].cash, 80);
@@ -286,7 +294,7 @@ fn interest_forced_loan_and_default() {
     // One loan, no cash -> forced second loan, pay $1.
     let mut g = game_with(scripted(3), Ruleset::Anniversary);
     g.state.players[0].loans = 1;
-    g.state.players[0].cash = 0;
+    g.state.players[0].set_cash(0);
     g.pay_interest(0);
     assert_eq!(g.state.players[0].loans, 2);
     assert_eq!(g.state.players[0].cash, 9);
@@ -295,7 +303,7 @@ fn interest_forced_loan_and_default() {
     // Two loans, no cash -> two seizures from the first non-empty location.
     let mut g = game_with(scripted(3), Ruleset::Anniversary);
     g.state.players[0].loans = 2;
-    g.state.players[0].cash = 0;
+    g.state.players[0].set_cash(0);
     g.state.players[0].island = [0, 1, 0, 0, 0];
     g.state.players[0].cargo = [0, 0, 3, 0, 0];
     let before = total_containers(&g.state);
@@ -310,7 +318,7 @@ fn interest_forced_loan_and_default() {
     // Classic: seized containers leave the game.
     let mut g = game_with(scripted(3), Ruleset::Classic);
     g.state.players[0].loans = 2;
-    g.state.players[0].cash = 0;
+    g.state.players[0].set_cash(0);
     g.pay_interest(0);
     assert_eq!(g.state.removed, 1, "only the starting factory container exists");
     assert_eq!(g.state.players[0].factory.total(), 0);
@@ -397,7 +405,7 @@ fn scoring_discard_rules() {
     g.state.cards = vec![0, 1, 2];
     // Card 0: blue 4, white 6, yellow 2, red two-value, green 10.
     let p = &mut g.state.players[0];
-    p.cash = 10;
+    p.set_cash(10);
     p.island = [3, 1, 1, 3, 2];
     p.harbor.add(0, 3, 2);
     p.cargo = [1, 0, 0, 0, 0];
@@ -416,7 +424,7 @@ fn scoring_discard_rules() {
 
     // Two-value colour worth 10 when all colours collected (including the discarded one).
     g.state.players[0] = g.state.players[1].clone();
-    g.state.players[0].cash = 0;
+    g.state.players[0].set_cash(0);
     g.state.players[0].harbor.clear();
     g.state.players[0].factory.clear();
     g.state.players[0].island = [4, 1, 1, 2, 1];
@@ -517,4 +525,98 @@ fn runner_rotates_seats() {
         seat0[r.seat_slot[0]] += 1;
     }
     assert_eq!(seat0, [10, 10, 10]);
+}
+
+// ---------------------------------------------------------------- money cards and bluffs
+
+use crate::money;
+use std::sync::{Arc, Mutex};
+
+/// Deliverer that records what it can see when deciding: bid card counts and hand card counts.
+struct Peek(Arc<Mutex<Option<(Vec<(usize, u32)>, Vec<u32>)>>>);
+
+impl Bot for Peek {
+    fn name(&self) -> String {
+        "peek".into()
+    }
+    fn choose_action(&mut self, _v: &PlayerView, _l: &[Action]) -> usize {
+        0
+    }
+    fn accept_or_buyout(&mut self, v: &PlayerView, _l: &Lot, _b: i32, _w: usize) -> bool {
+        let hands = (0..v.state.num_players).map(|p| v.hand_cards(p)).collect();
+        *self.0.lock().unwrap() = Some((v.bid_cards().to_vec(), hands));
+        true
+    }
+}
+
+fn bluff_game(b1: Scripted, b2: Scripted) -> (Game, Arc<Mutex<Option<(Vec<(usize, u32)>, Vec<u32>)>>>) {
+    let seen = Arc::new(Mutex::new(None));
+    let bots: Vec<Box<dyn Bot>> = vec![Box::new(Peek(seen.clone())), Box::new(b1), Box::new(b2)];
+    let mut g = game_with(bots, Ruleset::Anniversary);
+    g.state.players[0].cargo = [1, 1, 0, 0, 0];
+    g.state.players[0].ship = Loc::Island;
+    (g, seen)
+}
+
+#[test]
+fn setup_money_cards_and_bluffs() {
+    let g = game_with(scripted(3), Ruleset::Anniversary);
+    for p in &g.state.players {
+        assert_eq!((p.hand, p.bluff, p.cash, p.hand_cards()), ([5, 5, 1, 0, 0], 2, 20, 13));
+    }
+    let g = game_with(scripted(3), Ruleset::Classic);
+    assert!(g.state.players.iter().all(|p| p.bluff == 0), "Classic has no bluff cards");
+}
+
+#[test]
+fn all_bluff_zero_bid_and_counts_public() {
+    let (mut g, seen) = bluff_game(
+        Scripted { bid: 0, bluffs: 2, ..Default::default() },
+        Scripted { bid: 4, ..Default::default() },
+    );
+    g.delivery_auction(0);
+    let (bid_cards, hands) = seen.lock().unwrap().clone().unwrap();
+    assert_eq!(bid_cards, vec![(1, 2), (2, 2)], "$0 in two bluffs looks like $4 in two cards");
+    assert_eq!(hands, vec![13, 13, 13]);
+    let p1 = &g.state.players[1];
+    assert_eq!((p1.cash, p1.bluff, p1.hand), (20, 2, [5, 5, 1, 0, 0]));
+    assert!(g.state.auction_cards.is_empty());
+}
+
+#[test]
+fn bluffs_return_and_reused_in_runoff() {
+    let (mut g, seen) = bluff_game(
+        Scripted { bid: 5, extra: 1, bluffs: 2, tie_bluffs: 2, ..Default::default() },
+        Scripted { bid: 5, extra: 3, ..Default::default() },
+    );
+    g.delivery_auction(0);
+    // After the runoff the public counts are the runoff bids: $1 + 2 bluffs, $3 = $2+$1.
+    assert_eq!(seen.lock().unwrap().clone().unwrap().0, vec![(1, 3), (2, 2)]);
+    assert_eq!(g.state.players[2].island, [1, 1, 0, 0, 0]);
+    assert_eq!((g.state.players[1].cash, g.state.players[1].bluff), (20, 2));
+    assert_eq!((g.state.players[2].cash, g.state.players[2].bluff), (12, 2));
+}
+
+#[test]
+fn winning_cards_go_to_deliverer() {
+    let (mut g, _) = bluff_game(Scripted { bid: 9, bluffs: 1, ..Default::default() }, Scripted { bid: 6, ..Default::default() });
+    g.delivery_auction(0);
+    assert_eq!((g.state.players[1].hand, g.state.players[1].cash), ([5, 3, 0, 0, 0], 11));
+    assert_eq!((g.state.players[0].hand, g.state.players[0].cash), ([5, 9, 3, 0, 0], 38));
+}
+
+#[test]
+fn bluffs_do_not_change_scores_and_cash_matches_hand() {
+    for seed in 0..5u64 {
+        let run = |names: [&str; 3]| {
+            let bots = names.iter().enumerate().map(|(s, n)| make_bot(n, bot_seed(seed, s)).unwrap()).collect();
+            let mut g = Game::new(bots, seed, GameOptions::default());
+            let r = g.play();
+            for p in &g.state.players {
+                assert!(p.cash == money::value(&p.hand) || (p.cash < 0 && money::count(&p.hand) == 0));
+            }
+            r.scores.iter().map(|s| s.total).collect::<Vec<_>>()
+        };
+        assert_eq!(run(["trader", "trader", "producer"]), run(["bluffer", "bluffer", "producer"]));
+    }
 }

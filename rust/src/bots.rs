@@ -5,13 +5,14 @@ use crate::bot::Bot;
 use crate::model::*;
 use crate::rng::SplitMix64;
 
-pub const BOT_NAMES: [&str; 3] = ["random", "producer", "trader"];
+pub const BOT_NAMES: [&str; 4] = ["random", "producer", "trader", "bluffer"];
 
 pub fn make_bot(name: &str, seed: u64) -> Option<Box<dyn Bot>> {
     match name {
         "random" => Some(Box::new(RandomBot::new(seed))),
         "producer" => Some(Box::new(ProducerBot)),
         "trader" => Some(Box::new(TraderBot)),
+        "bluffer" => Some(Box::new(Bluffer::new(TraderBot, "bluffer", seed))),
         _ => None,
     }
 }
@@ -363,5 +364,69 @@ impl Bot for TraderBot {
     }
     fn accept_or_buyout(&mut self, view: &PlayerView, lot: &Lot, top_bid: i32, _top_bidder: usize) -> bool {
         accept_heuristic(view, lot, top_bid)
+    }
+}
+
+// ---------------------------------------------------------------- bluffer
+
+/// Wraps another bot and adds a random 0-2 $0 bluff cards to every delivery bid and runoff bid
+/// (its own RNG, so the wrapped bot plays exactly as before). `bluffer` = trader + bluffs.
+pub struct Bluffer<B: Bot> {
+    inner: B,
+    name: &'static str,
+    rng: SplitMix64,
+}
+
+impl<B: Bot> Bluffer<B> {
+    pub fn new(inner: B, name: &'static str, seed: u64) -> Self {
+        Bluffer { inner, name, rng: SplitMix64::new(seed) }
+    }
+}
+
+impl<B: Bot> Bot for Bluffer<B> {
+    fn name(&self) -> String {
+        self.name.into()
+    }
+    fn choose_action(&mut self, v: &PlayerView, legal: &[Action]) -> usize {
+        self.inner.choose_action(v, legal)
+    }
+    fn set_prices(&mut self, v: &PlayerView, d: District, items: &[(Colour, u8)]) -> Vec<u8> {
+        self.inner.set_prices(v, d, items)
+    }
+    fn harbor_purchase(&mut self, v: &PlayerView, seller: usize, o: &[Vec<Group>]) -> usize {
+        self.inner.harbor_purchase(v, seller, o)
+    }
+    fn bank_load(&mut self, v: &PlayerView, o: &[Vec<Group>]) -> usize {
+        self.inner.bank_load(v, o)
+    }
+    fn choose_bid_containers(&mut self, v: &PlayerView, count: usize, a: &[Asset]) -> Vec<usize> {
+        self.inner.choose_bid_containers(v, count, a)
+    }
+    fn auction_bid(&mut self, v: &PlayerView, lot: &Lot) -> i32 {
+        self.inner.auction_bid(v, lot)
+    }
+    fn tiebreak_extra(&mut self, v: &PlayerView, lot: &Lot, bid: i32) -> i32 {
+        self.inner.tiebreak_extra(v, lot, bid)
+    }
+    fn auction_bluffs(&mut self, _v: &PlayerView, _lot: &Lot, _bid: i32) -> u8 {
+        self.rng.below(3) as u8
+    }
+    fn tiebreak_bluffs(&mut self, _v: &PlayerView, _lot: &Lot, _bid: i32, _extra: i32) -> u8 {
+        self.rng.below(3) as u8
+    }
+    fn choose_tie_winner(&mut self, v: &PlayerView, lot: &Lot, tied: &[usize]) -> usize {
+        self.inner.choose_tie_winner(v, lot, tied)
+    }
+    fn accept_or_buyout(&mut self, v: &PlayerView, lot: &Lot, top: i32, by: usize) -> bool {
+        self.inner.accept_or_buyout(v, lot, top, by)
+    }
+    fn manage_loans(&mut self, v: &PlayerView) -> LoanDecision {
+        self.inner.manage_loans(v)
+    }
+    fn choose_seizure(&mut self, v: &PlayerView, victim: usize, o: &[Asset]) -> usize {
+        self.inner.choose_seizure(v, victim, o)
+    }
+    fn choose_discard_tie(&mut self, v: &PlayerView, tied: &[Colour]) -> Colour {
+        self.inner.choose_discard_tie(v, tied)
     }
 }

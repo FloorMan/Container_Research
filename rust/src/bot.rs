@@ -62,6 +62,24 @@ pub trait Bot: Send {
         0
     }
 
+    /// $0 bluff cards (0..=2, 10th Anniversary only) to add to your facedown delivery bid of
+    /// `bid` so others can't count your cash from the number of cards. Default: none.
+    fn auction_bluffs(&mut self, _view: &PlayerView, _lot: &Lot, _bid: i32) -> u8 {
+        0
+    }
+
+    /// Which money cards make up a delivery bid of `bid` (counts per money::DENOMS; must be in
+    /// your hand and sum to `bid`). None = fewest cards, making change with the supply.
+    fn bid_makeup(&mut self, _view: &PlayerView, _lot: &Lot, _bid: i32) -> Option<crate::money::Hand> {
+        None
+    }
+
+    /// Bluff cards to add to your runoff (tiebreak) bid of `extra`. Bluffs return after each
+    /// reveal, so they can be reused here. Default: none.
+    fn tiebreak_bluffs(&mut self, _view: &PlayerView, _lot: &Lot, _current_bid: i32, _extra: i32) -> u8 {
+        0
+    }
+
     /// As deliverer, choose the winner among still-tied bidders.
     fn choose_tie_winner(&mut self, _view: &PlayerView, _lot: &Lot, tied: &[usize]) -> usize {
         tied[0]

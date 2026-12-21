@@ -28,6 +28,7 @@ def python_log(lineup, seed, ruleset):
 @pytest.mark.parametrize("fixture,lineup,seed,ruleset", [
     ("rust_anniversary_seed4.json", ["random", "producer", "trader"], 4, "anniversary"),
     ("rust_classic_seed9.json", ["producer", "trader", "random", "trader"], 9, "classic"),
+    ("rust_bluff_seed7.json", ["bluffer", "random", "bluffer", "producer"], 7, "anniversary"),
 ])
 def test_golden_rust_logs(fixture, lineup, seed, ruleset):
     rust = json.loads((FIXTURES / fixture).read_text())
@@ -56,7 +57,8 @@ def _rust_binary():
 @pytest.mark.skipif(_rust_binary() is None, reason="Rust binary not built")
 @pytest.mark.parametrize("ruleset", ["anniversary", "classic"])
 @pytest.mark.parametrize("lineup", [["random"] * 3, ["random", "producer", "trader", "random"],
-                                    ["producer", "trader", "random", "trader", "random"]])
+                                    ["producer", "trader", "random", "trader", "random"],
+                                    ["bluffer", "random", "bluffer"]])
 def test_fresh_games_match_rust(tmp_path, ruleset, lineup):
     exe = _rust_binary()
     for seed in range(3):
