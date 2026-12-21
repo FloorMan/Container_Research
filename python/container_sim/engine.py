@@ -11,7 +11,7 @@ from .model import (
     BANK, BANK_CASH_LOTS_START, CONTAINERS_PER_COLOUR, FACTORY_COST, ISLAND, LOAN_AMOUNT,
     LOAN_PENALTY, MAX_FACTORIES, MAX_LOANS, MAX_SHIPS_PER_HARBOR, MAX_WAREHOUSES, NUM_BANK_LOTS,
     NUM_COLOURS, OCEAN, PASS, PRICE_RANGE, SCORING_CARDS, SHIP_CAPACITY, TWO_VALUE, TWO_VALUE_HIGH,
-    TWO_VALUE_LOW, WAREHOUSE_COST, BUILD_WAREHOUSE, Action, Bank, BankAuction, GameOptions,
+    TWO_VALUE_LOW, WAREHOUSE_COST, INTEREST_PER_LOAN, LEFTOVER_HARBOR, LEFTOVER_SHIP, PRODUCE_WAGE, BUILD_WAREHOUSE, Action, Bank, BankAuction, GameOptions,
     GameState, Group, Lot, Player, PlayerView, Store, asset_json, bank_tokens, build_factory,
     call_bank, colour_name, factories_per_colour, factory_purchase, groups_json, harbor,
     harbor_purchase, loc_json, lot_json, produce, reprice, sail, warehouses_in_supply,
@@ -314,6 +314,10 @@ class Game:
     def _view(self, p: int) -> PlayerView:
         return PlayerView(self.state, p)
 
+    def hook(self, name: str, **data) -> None:
+        """Extra observation points (not written to the log), used by the tutorial:
+        decision, delivery_start, delivery_bids, game_over."""
+
     def log(self, ev) -> None:
         if self.events is not None:
             self.events.append(ev() if callable(ev) else ev)
@@ -351,6 +355,7 @@ class Game:
     def finish(self) -> GameResult:
         st = self.state
         n = st.num_players
+        self.hook("game_over")
         self.resolve_all_bank_auctions()
         scores = [self.score_player(i) for i in range(n)]
         best = max(s.total for s in scores)
@@ -394,6 +399,7 @@ class Game:
         while st.actions_left > 0:
             self.loans(p, True)
             legal = legal_actions(st, p)
+            self.hook("decision", player=p, legal=legal)
             i = self.bots[p].choose_action(self._view(p), legal)
             a = legal[i] if isinstance(i, int) and 0 <= i < len(legal) else PASS
             st.actions_left -= 1
@@ -431,9 +437,9 @@ class Game:
                 pl.loans += 1
                 pl.cash += LOAN_AMOUNT
                 self.log(_loan_event(p, 1, 0, True))
-            if pl.cash >= 1:
-                pl.cash -= 1
-                self.pay_bank_cash(1)
+            if pl.cash >= INTEREST_PER_LOAN:
+                pl.cash -= INTEREST_PER_LOAN
+                self.pay_bank_cash(INTEREST_PER_LOAN)
                 paid += 1
             else:
                 self.seize(p)
@@ -521,8 +527,8 @@ class Game:
             st.factories_left[a.colour] -= 1
         elif k == "produce":
             right = st.right_of(p)
-            pl.cash -= 1
-            st.players[right].cash += 1
+            pl.cash -= PRODUCE_WAGE
+            st.players[right].cash += PRODUCE_WAGE
             for c in a.colours:
                 st.supply[c] -= 1
                 pl.factory.add(c, 0, 1)
@@ -686,6 +692,7 @@ class Game:
         n = st.num_players
         lot = Lot(seller, st.players[seller].cargo[:])
         classic = st.options.ruleset == "classic"
+        self.hook("delivery_start", seller=seller, lot=lot)
         bids = []
         for k in range(1, n):
             b = (seller + k) % n
@@ -713,6 +720,8 @@ class Game:
                 if w not in tied2:
                     w = tied2[0]
             winner, price = w, top + top2
+        self.hook("delivery_bids", seller=seller, lot=lot, bids=bids, extras=extras, winner=winner,
+                  price=price, tie=len(tied) > 1)
         self.loans(seller, False)
         accept = bool(self.bots[seller].accept_or_buyout(self._view(seller), lot, price, winner))
         sp = st.players[seller]
@@ -768,9 +777,9 @@ class Game:
                 v = TWO_VALUE_HIGH if collected_all else TWO_VALUE_LOW
             island_value += v * isl[c]
             island_scored += isl[c]
-        harbor_value = 2 * pl.harbor.total()
-        ship_value = 3 * pl.cargo_total()
-        holding_value = 3 * pl.holding_total()
+        harbor_value = LEFTOVER_HARBOR * pl.harbor.total()
+        ship_value = LEFTOVER_SHIP * pl.cargo_total()
+        holding_value = LEFTOVER_SHIP * pl.holding_total()
         loan_penalty = LOAN_PENALTY * pl.loans
         return ScoreBreakdown(
             cash=pl.cash, island_value=island_value, island_scored=island_scored,

@@ -39,3 +39,25 @@ print(play_game(bots, seed=1, options=GameOptions()).summary_json())
 `view.state` is the full public state (`players[i].cash`, `.factory`, `.harbor`, `.ship`, ...),
 `view.me` your seat, `view.card` your scoring card. Register a bot for the CLI with
 `container_sim.bots.BOTS["mine"] = lambda seed: MyBot()`.
+
+## Tutorial mode
+
+```
+python -m container_sim tutorial                 # play: you are Blue, type the moves
+python -m container_sim tutorial --mode watch    # a bot plays Blue, 2 s pause per popup
+python -m container_sim tutorial --no-tips --pause 1 --color --log tut.json
+```
+
+A 3-player game (You = Blue vs Red and Yellow bots, seed 2026) scripted through
+Chapter 6 of `docs/tutorial/tutorial.md`: Red buys your container at $2, Red bids
+$9 and Yellow $6 on your first shipment, and so on. After step 6.8 the bots play
+normally and only Tip popups fire. In play mode each popup waits for Enter, or for
+the exact move it asks for (other moves are refused); optional moves can be left
+to the tutorial with Enter. Numbers in popups (prices, bids, rule values, scores)
+are filled in from the engine.
+
+Steps are data: `docs/tutorial/tutorial_steps.json` keeps the original fields
+(`id, chapter, trigger, highlight, text, requires, tip`) and adds structured
+`mode` (sequence / conditional), `when` (engine event + condition), `move`,
+`optional`, `areas` and `template`. `docs/tutorial/add_triggers.py` regenerates
+them. Highlights are approximated in the text board (`=>` markers / dimming).

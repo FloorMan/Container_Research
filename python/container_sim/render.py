@@ -44,36 +44,70 @@ def card_str(card_index: int, color: bool = False) -> str:
     )
 
 
-def render_snapshot(snap: dict, bots: list = None, cards: list = None, color: bool = False) -> str:
-    lines = []
-    lines.append(
-        f"Round {snap['round']}  Turn {snap['turn']}  Current: P{snap['current']}   "
-        f"Supply: " + " ".join(f"{_c(COLOUR_NAMES[c], color)}{n}" for c, n in enumerate(snap["supply"]))
-        + f"   Factories left: " + " ".join(f"{_c(COLOUR_NAMES[c], color)}{n}" for c, n in enumerate(snap["factories_left"]))
+def _area_hit(highlight, who: str, part: str, seat: int, n: int) -> bool:
+    if not highlight:
+        return False
+    if "table" in highlight:
+        return True
+    keys = {f"{who}.{part}", f"p{seat}.{part}"}
+    if seat != 0:
+        keys.add(f"opponents.{part}")
+    if part == "island":
+        keys.add("island")
+    if part in ("cash", "loans", "card"):
+        keys.add(f"{who}.header")
+    return bool(keys & set(highlight))
+
+
+def render_snapshot(snap: dict, bots: list = None, cards: list = None, color: bool = False,
+                    names: list = None, highlight=None) -> str:
+    """Render a JSON snapshot. ``names`` labels the seats (e.g. ["you", "red", "yellow"]);
+    ``highlight`` is a set of area keys like "you.factory", "red.harbor", "bank", "supply",
+    "island", "opponents.island", "table": highlighted lines get a "=>" marker (others are dimmed
+    in colour mode)."""
+    hl = set(highlight or ())
+    out = []
+
+    def add(text, hit):
+        if not hl:
+            out.append(text)
+        elif hit:
+            out.append(("\033[1m" if color else "") + "=> " + text + (RESET if color else ""))
+        else:
+            out.append(("\033[2m" if color else "") + "   " + text + (RESET if color else ""))
+
+    add(f"Round {snap['round']}  Turn {snap['turn']}  Current: P{snap['current']}", "table" in hl)
+    add("Supply: " + " ".join(f"{_c(COLOUR_NAMES[c], color)}{n}" for c, n in enumerate(snap["supply"]))
+        + "   Factories left: " + " ".join(f"{_c(COLOUR_NAMES[c], color)}{n}" for c, n in enumerate(snap["factories_left"]))
         + f"   Warehouses left: {snap['warehouses_left']}"
-        + (f"   Removed: {snap['removed']}" if snap.get("removed") else "")
-    )
+        + (f"   Removed: {snap['removed']}" if snap.get("removed") else ""), bool(hl & {"supply", "table"}))
     bank = snap.get("bank")
     if bank:
         cl = "  ".join(f"{ROMAN[i]}[{counts_str(l, color)}]" for i, l in enumerate(bank["container_lots"]))
         cs = "  ".join(f"{ROMAN[i]}[${v}]" for i, v in enumerate(bank["cash_lots"]))
-        lines.append(f"Bank  container lots: {cl}   cash lots: {cs}")
+        add(f"Bank  container lots: {cl}   cash lots: {cs}", bool(hl & {"bank", "table"}))
         for a in bank["auctions"]:
             what = f"${a['bid']}" if a["lot"]["kind"] == "container" else f"{a['bid']} container(s)"
-            lines.append(f"      auction: P{a['holder']} holds {a['lot']['kind']} lot {ROMAN[a['lot']['lot']]} with {what}")
-    lines.append("-" * 78)
+            add(f"      auction: P{a['holder']} holds {a['lot']['kind']} lot {ROMAN[a['lot']['lot']]} with {what}",
+                bool(hl & {"bank", "table"}))
+    add("-" * 78, False)
+    n = len(snap["players"])
     for i, p in enumerate(snap["players"]):
-        name = f" ({bots[i]})" if bots else ""
-        marker = ">" if i == snap["current"] else " "
-        lines.append(f"{marker}P{i}{name}  ${p['cash']}  loans {p['loans']}  warehouses {p['warehouses']}  "
-                     f"factories {''.join(_c(f, color) for f in p['factories'])}"
-                     + (f"   card {card_str(cards[i], color)}" if cards else ""))
-        lines.append(f"    factory: {groups_str(p['factory'], color)}")
-        lines.append(f"    harbor : {groups_str(p['harbor'], color)}")
-        lines.append(f"    ship   : at {loc_str(p['ship'])}, cargo {counts_str(p['cargo'], color)}")
+        who = names[i] if names else f"p{i}"
+        label = f"P{i}" + (f" {names[i]}" if names else "") + (f" ({bots[i]})" if bots else "")
+        marker = "*" if i == snap["current"] else " "
+        add(f"{marker}{label}  ${p['cash']}  loans {p['loans']}  warehouses {p['warehouses']}  "
+            f"factories {''.join(_c(f, color) for f in p['factories'])}"
+            + (f"   card {card_str(cards[i], color)}" if cards else ""),
+            any(_area_hit(hl, who, part, i, n) for part in ("cash", "loans", "card")))
+        add(f"    factory: {groups_str(p['factory'], color)}", _area_hit(hl, who, "factory", i, n))
+        add(f"    harbor : {groups_str(p['harbor'], color)}", _area_hit(hl, who, "harbor", i, n))
+        add(f"    ship   : at {loc_str(p['ship'])}, cargo {counts_str(p['cargo'], color)}",
+            _area_hit(hl, who, "ship", i, n))
         hold = f"   holding: {counts_str(p['holding'], color)}" if any(p.get("holding", [])) else ""
-        lines.append(f"    island : {counts_str(p['island'], color)}{hold}")
-    return "\n".join(lines)
+        add(f"    island : {counts_str(p['island'], color)}{hold}",
+            _area_hit(hl, who, "island", i, n) or (bool(hold) and _area_hit(hl, who, "holding", i, n)))
+    return "\n".join(out)
 
 
 def describe_event(e: dict) -> str:

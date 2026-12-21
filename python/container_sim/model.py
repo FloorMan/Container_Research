@@ -23,6 +23,12 @@ STARTING_CASH = 20
 LOAN_AMOUNT = 10
 MAX_LOANS = 2
 LOAN_PENALTY = 11
+INTEREST_PER_LOAN = 1
+PRODUCE_WAGE = 1  # paid to the player on your right
+LEFTOVER_SHIP = 3  # per container on your ship / in the Bank holding area
+LEFTOVER_HARBOR = 2
+LEFTOVER_FACTORY = 0
+FACTORY_STORAGE_PER_FACTORY = 2
 MAX_WAREHOUSES = 5
 MAX_FACTORIES = 4
 SHIP_CAPACITY = 5
@@ -341,7 +347,7 @@ class GameState:
         return sum(a.bid for a in self.bank.auctions if a.holder == p and a.lot[0] == "container")
 
     def factory_capacity(self, p: int) -> int:
-        return 2 * len(self.players[p].factories)
+        return FACTORY_STORAGE_PER_FACTORY * len(self.players[p].factories)
 
     def factory_free(self, p: int) -> int:
         used = self.players[p].factory.total() + self.reserved_in(p, "factory")

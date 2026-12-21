@@ -61,9 +61,30 @@ def main(argv=None) -> int:
     v.add_argument("--plot", help="save a cash/island chart (needs matplotlib)")
     v.add_argument("--no-color", action="store_true")
 
+    t = sub.add_parser("tutorial", help="guided tutorial game (You = Blue vs Red and Yellow)")
+    t.add_argument("--mode", choices=["play", "watch"], default="play")
+    t.add_argument("--pause", type=float, default=2.0, help="seconds per popup in watch mode")
+    t.add_argument("--no-tips", action="store_true", help="switch Tip popups off")
+    t.add_argument("--color", action="store_true", help="ANSI colours / dimming for highlights")
+    t.add_argument("--log", help="also save the game's JSON log (replayable)")
+
     sub.add_parser("bots", help="list bots")
 
     a = ap.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+    if a.cmd == "tutorial":
+        from .tutorial import TextUI, run_tutorial
+
+        ui = TextUI(interactive=a.mode == "play", pause=a.pause, color=a.color)
+        res, d = run_tutorial(a.mode, a.pause, not a.no_tips, ui)
+        if a.log:
+            with open(a.log, "w") as f:
+                json.dump(res.log, f, separators=(",", ":"))
+            print(f"wrote {a.log}")
+        return 0
     if a.cmd == "bots":
         print("\n".join(BOTS))
         return 0
