@@ -15,9 +15,9 @@ pub const MAX_WAREHOUSES: u8 = 5;
 pub const MAX_FACTORIES: usize = 4;
 pub const SHIP_CAPACITY: u32 = 5;
 pub const MAX_SHIPS_PER_HARBOR: usize = 4;
-/// Cost of the next warehouse, indexed by warehouses currently owned (GUESS: classic track).
+/// Cost of the next warehouse, indexed by warehouses currently owned (rulebook p.8 building track).
 pub const WAREHOUSE_COST: [i32; 5] = [0, 4, 5, 6, 7];
-/// Cost of the next factory, indexed by factories currently owned (GUESS: classic track).
+/// Cost of the next factory, indexed by factories currently owned (rulebook p.8 building track).
 pub const FACTORY_COST: [i32; 4] = [0, 6, 9, 12];
 pub const FACTORY_PRICES: (u8, u8) = (1, 4);
 pub const HARBOR_PRICES: (u8, u8) = (2, 6);
@@ -28,14 +28,15 @@ pub const BANK_CASH_LOTS_START: [i32; NUM_BANK_LOTS] = [1, 2, 3];
 pub const TWO_VALUE: i32 = -1;
 pub const TWO_VALUE_HIGH: i32 = 10;
 pub const TWO_VALUE_LOW: i32 = 5;
-/// Final scoring cards (data). Columns follow COLOUR_NAMES. GUESS: values {10, 10/5, 6, 4, 2}
-/// in a Latin-square rotation so each colour takes each value on exactly one card.
+/// Final scoring cards (data). Columns follow COLOUR_NAMES. Cards 0-2 are printed in the 10th
+/// Anniversary rulebook (final scoring example); cards 3-4 are the only completion that keeps the
+/// deck a Latin square (each colour takes each value on exactly one card).
 pub const SCORING_CARDS: [[i32; NUM_COLOURS]; 5] = [
-    [4, 6, 2, TWO_VALUE, 10],
-    [2, 4, 10, 6, TWO_VALUE],
-    [10, 2, TWO_VALUE, 4, 6],
-    [TWO_VALUE, 10, 6, 2, 4],
-    [6, TWO_VALUE, 4, 10, 2],
+    [6, 2, 4, TWO_VALUE, 10],
+    [4, 10, 2, 6, TWO_VALUE],
+    [10, 6, TWO_VALUE, 2, 4],
+    [TWO_VALUE, 4, 6, 10, 2],
+    [2, TWO_VALUE, 10, 4, 6],
 ];
 
 pub fn colour_name(c: Colour) -> &'static str {

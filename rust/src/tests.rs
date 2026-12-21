@@ -403,7 +403,7 @@ fn five_players_two_auctions() {
 fn scoring_discard_rules() {
     let mut g = game_with(scripted(3), Ruleset::Anniversary);
     g.state.cards = vec![0, 1, 2];
-    // Card 0: blue 4, white 6, yellow 2, red two-value, green 10.
+    // Card 0: blue 6, white 2, yellow 4, red two-value, green 10.
     let p = &mut g.state.players[0];
     p.set_cash(10);
     p.island = [3, 1, 1, 3, 2];
@@ -414,13 +414,13 @@ fn scoring_discard_rules() {
     let s = g.score_player(0);
     // Blue and red tie for most; red is the two-value colour -> red discarded.
     assert_eq!(s.discarded, Some(3));
-    // all 5 colours collected (incl. discarded) but red discarded anyway: 3*4 + 1*6 + 1*2 + 2*10 = 40
-    assert_eq!(s.island_value, 40);
+    // all 5 colours collected (incl. discarded) but red discarded anyway: 3*6 + 1*2 + 1*4 + 2*10 = 44
+    assert_eq!(s.island_value, 44);
     assert_eq!(s.harbor_value, 4);
     assert_eq!(s.ship_value, 3);
     assert_eq!(s.holding_value, 3);
     assert_eq!(s.loan_penalty, 11);
-    assert_eq!(s.total, 10 + 40 + 4 + 3 + 3 - 11);
+    assert_eq!(s.total, 10 + 44 + 4 + 3 + 3 - 11);
 
     // Two-value colour worth 10 when all colours collected (including the discarded one).
     g.state.players[0] = g.state.players[1].clone();
@@ -430,10 +430,10 @@ fn scoring_discard_rules() {
     g.state.players[0].island = [4, 1, 1, 2, 1];
     let s = g.score_player(0);
     assert_eq!(s.discarded, Some(0));
-    assert_eq!(s.island_value, 6 + 2 + 2 * 10 + 10);
+    assert_eq!(s.island_value, 2 + 4 + 2 * 10 + 10);
     g.state.players[0].island = [4, 0, 1, 2, 1];
     let s = g.score_player(0);
-    assert_eq!(s.island_value, 2 + 2 * 5 + 10);
+    assert_eq!(s.island_value, 4 + 2 * 5 + 10);
 
     // Tie not involving the two-value colour: owner chooses.
     let bots: Vec<Box<dyn Bot>> = vec![
@@ -446,7 +446,7 @@ fn scoring_discard_rules() {
     g.state.players[0].island = [2, 0, 0, 0, 2];
     let s = g.score_player(0);
     assert_eq!(s.discarded, Some(4));
-    assert_eq!(s.island_value, 8);
+    assert_eq!(s.island_value, 12);
 }
 
 #[test]

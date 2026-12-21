@@ -64,6 +64,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest -q
 .venv/Scripts/python -m container_sim tutorial               # guided game: you are Blue
 .venv/Scripts/python -m container_sim tutorial --mode watch  # a bot plays Blue for you
+.venv/Scripts/python -m container_sim gui                      # graphical window: tutorial, replays, bot games
 .venv/Scripts/python -m container_sim game --lineup random,producer-v0,trader-v0 --seed 4 --show
 .venv/Scripts/python -m container_sim replay game.json       # step through a Rust or Python log
 ```

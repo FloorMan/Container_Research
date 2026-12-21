@@ -52,6 +52,7 @@ def main(argv=None) -> int:
     g.add_argument("--seed", type=int, default=1)
     g.add_argument("--log")
     g.add_argument("--show", action="store_true", help="print the final board")
+    g.add_argument("--gui", action="store_true", help="watch the game move by move in the graphical board")
     _rules(g)
 
     v = sub.add_parser("replay", help="step through a JSON game log (from Rust or Python)")
@@ -60,6 +61,7 @@ def main(argv=None) -> int:
     v.add_argument("--turn", type=int, help="print one frame")
     v.add_argument("--plot", help="save a cash/island chart (needs matplotlib)")
     v.add_argument("--no-color", action="store_true")
+    v.add_argument("--gui", action="store_true", help="open the log in the graphical board")
 
     t = sub.add_parser("tutorial", help="guided tutorial game (You = Blue vs Red and Yellow)")
     t.add_argument("--mode", choices=["play", "watch"], default="play")
@@ -67,6 +69,9 @@ def main(argv=None) -> int:
     t.add_argument("--no-tips", action="store_true", help="switch Tip popups off")
     t.add_argument("--color", action="store_true", help="ANSI colours / dimming for highlights")
     t.add_argument("--log", help="also save the game's JSON log (replayable)")
+    t.add_argument("--gui", action="store_true", help="graphical board with popups and clickable moves")
+
+    sub.add_parser("gui", help="graphical start menu (tutorial, replays, bot games)")
 
     sub.add_parser("bots", help="list bots")
 
@@ -75,6 +80,21 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):
         pass
+    if a.cmd == "gui":
+        from .gui import run_launcher
+
+        run_launcher()
+        return 0
+    if a.cmd == "tutorial" and a.gui:
+        from .gui import run_tutorial_gui
+
+        run_tutorial_gui(watch=a.mode == "watch", tips=not a.no_tips)
+        return 0
+    if a.cmd == "replay" and a.gui:
+        from .gui import run_replay
+
+        run_replay(a.log)
+        return 0
     if a.cmd == "tutorial":
         from .tutorial import TextUI, run_tutorial
 
@@ -115,6 +135,10 @@ def main(argv=None) -> int:
             with open(a.log, "w") as f:
                 json.dump(res.log, f, separators=(",", ":"))
             print(f"wrote {a.log}")
+        if a.gui:
+            from .gui import run_bot_game
+
+            run_bot_game(lineup, a.seed, GameOptions(ruleset=a.ruleset, length=a.length, max_rounds=a.max_rounds))
     elif a.cmd == "replay":
         rp = Replay.load(a.log)
         color = not a.no_color and sys.stdout.isatty() and os.name != "nt" or (not a.no_color and "WT_SESSION" in os.environ)
