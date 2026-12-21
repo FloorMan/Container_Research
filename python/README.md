@@ -32,14 +32,19 @@ python -m container_sim game --lineup producer,trader,bluffer --seed 4 --gui   #
 ```
 
 * **Replay:** play/pause, speed, step buttons, a slider, the arrow keys / Home / End / Space, a
-  "show secret cards" switch and a final score table. Saved logs step turn by turn; `game --gui`
+  "show secret cards" switch and a final score table. A scrollable move list on the right shows
+  the whole game (the current move highlighted, later ones greyed); click a move to jump to it.
+  Saved logs step turn by turn; `game --gui`
   records a snapshot after every move. Rust-only strategy bots (balanced, shipper, ...) can be
   watched by writing a log with the Rust CLI and opening it with `replay --gui`.
 * **Tutorial:** the same steps as the text tutorial appear as textbox popups with the relevant
   areas outlined in gold. In play mode your legal moves are buttons in the right panel (the move
   the tutorial wants is highlighted), with price spinners, bid boxes and loan buttons. Watch mode
   has an auto-continue switch and a speed slider. At the end you can save the log or open it as a
-  replay.
+  replay. The move buttons and the recent-moves log scroll (scrollbar or mouse wheel).
+* **Zoom (every window):** Ctrl + / Ctrl − / Ctrl 0, or Ctrl+mouse wheel; a touchpad pinch works
+  too (Windows sends it as Ctrl+wheel). Text and panels scale; above 100% the board is magnified
+  around the pointer and can be dragged or scrolled (Shift+wheel scrolls sideways).
 
 
 

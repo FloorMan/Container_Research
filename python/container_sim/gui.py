@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import queue
@@ -109,7 +110,59 @@ class BoardCanvas(tk.Canvas):
         self.k, self.ox, self.oy = 1.0, 0.0, 0.0
         self.rects: dict = {}
         self.after_redraw = []  # callbacks (e.g. reposition popups)
+        self.zoom = 1.0  # on top of fitting the table to the widget; >1 shows part of it
+        self.focus_pt = (W / 2, H / 2)  # logical point kept at the view centre when zoomed in
+        self.k0, self.ox0, self.oy0 = 1.0, 0.0, 0.0  # the fitted (unzoomed) scale and offsets
+        self._drag = None
         self.bind("<Configure>", lambda e: self.redraw())
+        self.bind("<ButtonPress-1>", self._drag_start)
+        self.bind("<B1-Motion>", self._drag_move)
+        self.bind("<MouseWheel>", self._wheel_pan)
+        self.bind("<Shift-MouseWheel>", lambda e: self._wheel_pan(e, horizontal=True))
+
+    # ---- zoom and pan
+    @staticmethod
+    def _clamp(off: float, lo: float) -> float:
+        """Offset for one axis: centred if the table is narrower than the view, else within [lo, 0]."""
+        return lo / 2 if lo >= 0 else max(lo, min(0.0, off))
+
+    def set_zoom(self, z: float, at=None) -> None:
+        """Zoom the table (z >= 1); ``at`` is a pixel point that stays put (default: the view centre)."""
+        z = max(1.0, z)
+        if at is None:
+            lx, ly = self.focus_pt
+            self.zoom = z
+        else:
+            px, py = at
+            lx, ly = (px - self.ox) / self.k, (py - self.oy) / self.k
+            self.zoom = z
+            w, h = max(self.winfo_width(), 50), max(self.winfo_height(), 50)
+            k = self.k0 * z
+            lx, ly = lx + (w / 2 - px) / k, ly + (h / 2 - py) / k
+        self.focus_pt = (lx, ly)
+        self.redraw()
+
+    def _pan(self, dx_px: float, dy_px: float) -> None:
+        if self.zoom <= 1.0:
+            return
+        lx, ly = self.focus_pt
+        self.focus_pt = (lx - dx_px / self.k, ly - dy_px / self.k)
+        self.redraw()
+
+    def _drag_start(self, e):
+        self._drag = (e.x, e.y)
+
+    def _drag_move(self, e):
+        if self._drag is not None:
+            dx, dy = e.x - self._drag[0], e.y - self._drag[1]
+            self._drag = (e.x, e.y)
+            self._pan(dx, dy)
+
+    def _wheel_pan(self, e, horizontal=False):
+        if e.state & 0x4:  # Ctrl+wheel / pinch: the window zooms
+            return
+        step = -_wheel_steps(e) * 60
+        self._pan(step, 0) if horizontal else self._pan(0, step)
 
     # ---- public
     def show(self, snap: dict, **opts) -> None:
@@ -264,8 +317,15 @@ class BoardCanvas(tk.Canvas):
     def redraw(self) -> None:
         self.delete("all")
         w, h = max(self.winfo_width(), 50), max(self.winfo_height(), 50)
-        self.k = min(w / W, h / H)
-        self.ox, self.oy = (w - W * self.k) / 2, (h - H * self.k) / 2
+        self.k0 = min(w / W, h / H)
+        self.ox0, self.oy0 = (w - W * self.k0) / 2, (h - H * self.k0) / 2
+        self.k = self.k0 * self.zoom
+        self.ox, self.oy = self.ox0, self.oy0
+        if self.zoom > 1.0:  # centre on focus_pt, but never scroll past the table's edges
+            lx, ly = self.focus_pt
+            self.ox = self._clamp(w / 2 - lx * self.k, w - W * self.k)
+            self.oy = self._clamp(h / 2 - ly * self.k, h - H * self.k)
+            self.focus_pt = ((w / 2 - self.ox) / self.k, (h / 2 - self.oy) / self.k)
         self.rects = {}
         self.create_rectangle(0, 0, w, h, fill=OCEAN_DEEP, outline="")
         self.rect(0, 0, W, H, fill=OCEAN, outline="")
@@ -833,10 +893,13 @@ class ReplayWindow:
         self.names = names or [f"P{i}" for i in range(n)]
         self.i = 0
         self.playing = False
-        self.board = BoardCanvas(self.top)
-        self.board.pack(fill="both", expand=True)
         bar = tk.Frame(self.top, bg="#1C3550", pady=6)
-        bar.pack(fill="x")
+        bar.pack(side="bottom", fill="x")
+        main = tk.Frame(self.top, bg="#1C3550")
+        main.pack(fill="both", expand=True)
+        self.board = BoardCanvas(main)
+        self.board.pack(side="left", fill="both", expand=True)
+        self._build_move_list(main)
         btn = dict(bg="#2D7FC1", fg="white", activebackground="#3D97DD", activeforeground="white", relief="flat",
                    font=("Segoe UI", 11, "bold"), padx=10, pady=2, cursor="hand2")
         tk.Button(bar, text="⏮", command=lambda: self.go(0), **btn).pack(side="left", padx=(10, 2))
@@ -864,7 +927,47 @@ class ReplayWindow:
                         ("<Home>", lambda e: self.go(0)), ("<End>", lambda e: self.go(len(self.frames) - 1)),
                         ("<space>", lambda e: self.toggle())):
             self.top.bind(key, fn)
+        self.zoomer = _Zoomer(self.top, [self.board])
         self.top.after(50, self.render)
+
+    def _build_move_list(self, master):
+        """A scrollable list of every move in the game; click a move to jump to it."""
+        side = tk.Frame(master, bg="#F4EFE1", width=340)
+        side.pack(side="right", fill="y")
+        side.pack_propagate(False)
+        tk.Label(side, text="MOVES", bg="#F4EFE1", fg="#8C6D1F", font=("Segoe UI", 10, "bold")).pack(
+            anchor="w", padx=10, pady=(8, 2))
+        self.moves = _scrolled_text(side)
+        t = self.moves
+        t.tag_configure("head", font=("Segoe UI", 9, "bold"), foreground="#8C6D1F", spacing1=4)
+        t.tag_configure("cur", background="#FFE9A8")
+        t.tag_configure("future", foreground="#9AA5B1")
+        self.frame_line = []  # first text line of each frame
+        prev = None
+        for title, lines, _ in self.frames:
+            self.frame_line.append(int(t.index("end-1c").split(".")[0]))
+            if title != prev:
+                t.insert("end", title + "\n", "head")
+                prev = title
+            for x in lines:
+                t.insert("end", "• " + name_players(x, self.names) + "\n")
+        self.frame_line.append(int(t.index("end-1c").split(".")[0]))
+        t.config(state="disabled", cursor="hand2")
+        t.bind("<Button-1>", self._click_move)
+
+    def _click_move(self, e):
+        line = int(self.moves.index(f"@{e.x},{e.y}").split(".")[0])
+        self.go(max(0, bisect.bisect_right(self.frame_line, line) - 1))
+        return "break"
+
+    def _mark_move(self):
+        t, a, b = self.moves, self.frame_line[self.i], self.frame_line[self.i + 1]
+        t.tag_remove("cur", "1.0", "end")
+        t.tag_remove("future", "1.0", "end")
+        t.tag_add("cur", f"{a}.0", f"{b}.0")
+        t.tag_add("future", f"{b}.0", "end")
+        t.see(f"{b}.0")
+        t.see(f"{a}.0")
 
     def go(self, i, from_slider=False):
         self.i = max(0, min(i, len(self.frames) - 1))
@@ -889,13 +992,11 @@ class ReplayWindow:
 
     def render(self):
         title, lines, snap = self.frames[self.i]
-        recent = []
-        for t, ls, _ in self.frames[max(0, self.i - 12):self.i + 1]:
-            recent += [name_players(x, self.names) for x in ls]
         last = self.i == len(self.frames) - 1
         scores = self.final["scores"] if last and self.final else None
         self.board.show(snap, names=self.names, bots=self.bots, cards=self.cards if self.secret.get() else None,
-                        recent=recent, scores=scores)
+                        hide_events=True, scores=scores)
+        self._mark_move()
         head = name_players(lines[-1], self.names) if lines else ""
         self.label.config(text=f"[{self.i}/{len(self.frames) - 1}] {title}:  {head}"[:160])
 
@@ -1290,11 +1391,10 @@ class TutorialWindow:
         self.move_box.pack(fill="x", padx=8, pady=8)
         tk.Label(side, text="Recent moves", bg="#F4EFE1", fg="#8C6D1F", font=("Segoe UI", 10, "bold")).pack(
             anchor="w", padx=10)
-        self.log = tk.Text(side, height=12, wrap="word", bg=PAPER, relief="flat", font=("Segoe UI", 9),
-                           padx=6, pady=4)
-        self.log.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        self.log = _scrolled_text(side)
         self.log.config(state="disabled")
         self._idle_panel()
+        self.zoomer = _Zoomer(self.top, [self.board])
         self.top.protocol("WM_DELETE_WINDOW", self.close)
         self._start(watch, tips)
         self.top.after(30, self._poll)
@@ -1351,14 +1451,20 @@ class TutorialWindow:
     def _poll(self):
         if self.closed:
             return
+        handled = False
         try:
             while True:
                 kind, data, q = self.inbox.get_nowait()
                 getattr(self, "_on_" + kind)(data, q)
+                handled = True
                 if q is not None:  # a question: draw it now, the engine waits for the answer
                     break
         except queue.Empty:
             pass
+        if handled and self.zoomer.z != 1.0:  # new panels and popups come at 100%: bring them to the zoom
+            self.zoomer.apply(self.side)
+            if self.popup_frame is not None:
+                self.zoomer.apply(self.popup_frame)
         if self._dirty:
             self._dirty = False
             self._render()
@@ -1441,13 +1547,16 @@ class TutorialWindow:
     def _place_popup(self):
         if self.popup_frame is None or not self.popup_frame.winfo_exists():
             return
-        x, y = self.board.to_px(14, 366)
-        self.popup_frame.place(x=x, y=y, width=max(300, 372 * self.board.k + 110))
-        w = max(300, 372 * self.board.k + 110) - 60
+        # placed by the fitted (unzoomed) board, so zooming or panning the board never hides it
+        b, z = self.board, self.zoomer.z if hasattr(self, "zoomer") else 1.0
+        x, y = b.ox0 + 14 * b.k0, b.oy0 + 366 * b.k0
+        width = min(max(300, 372 * b.k0 + 110) * z, max(300, b.winfo_width() - x - 10))
+        self.popup_frame.place(x=x, y=y, width=width)
         for child in self.popup_frame.winfo_children():
             for c in child.winfo_children():
                 if isinstance(c, tk.Label) and int(c.cget("wraplength") or 0) > 0:
-                    c.config(wraplength=w)
+                    c._own_wrap = True
+                    c.config(wraplength=int(width - 60 * z))
         self.popup_frame.lift()
 
     def _continue(self, q):
@@ -1496,7 +1605,7 @@ class TutorialWindow:
         self._clear_panel()
         self._panel_title(data["prompt"], data.get("hint"))
         allowed = data["allowed"]
-        box = _Scrollable(self.move_box, height=min(380, 36 * len(data["options"]) + 10))
+        box = _Scrollable(self.move_box)
         box.pack(fill="x")
         for i, label in enumerate(data["options"]):
             ok = allowed is None or i in allowed
@@ -1510,6 +1619,13 @@ class TutorialWindow:
         for label, value in data["extra"]:
             tk.Button(self.move_box, text=label, relief="flat", bg="#E0A800", fg=INK, font=("Segoe UI", 10, "bold"),
                       cursor="hand2", command=lambda v=value: self._answer(q, v)).pack(fill="x", pady=(4, 0))
+        # The list gets what the side panel has left (keeping room for the recent-moves log) and scrolls.
+        if self.zoomer.z != 1.0:
+            self.zoomer.apply(self.move_box)
+        self.side.update_idletasks()
+        others = self.move_box.winfo_reqheight() - box.winfo_reqheight()
+        room = self.side.winfo_height() - self.move_box.winfo_y() - others - 140
+        box.fit(max(110, min(room, 460)))
 
     def _on_prices(self, data, q):
         self._clear_panel()
@@ -1605,20 +1721,180 @@ class TutorialWindow:
         messagebox.showerror("Tutorial error", data["trace"][-2000:], parent=self.top)
 
 
+def _scrolled_text(master, bg=PAPER) -> tk.Text:
+    """A read-only-style word-wrapped Text with a vertical scrollbar, packed to fill ``master``."""
+    f = tk.Frame(master, bg=master.cget("bg"))
+    f.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+    t = tk.Text(f, height=12, wrap="word", bg=bg, relief="flat", font=("Segoe UI", 9), padx=6, pady=4)
+    sb = tk.Scrollbar(f, orient="vertical", command=t.yview)
+    t.configure(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    t.pack(side="left", fill="both", expand=True)
+    return t
+
+
+def _on_wheel(e):
+    """Mouse wheel over a _Scrollable (or any widget inside one) scrolls it."""
+    if e.state & 0x4:  # Ctrl+wheel (and touchpad pinch) zooms instead
+        return
+    try:
+        w = e.widget.winfo_containing(e.x_root, e.y_root)
+    except (KeyError, tk.TclError, AttributeError):
+        return
+    while w is not None and not isinstance(w, _Scrollable):
+        w = w.master
+    if w is not None:
+        w.canvas.yview_scroll(_wheel_steps(e), "units")
+
+
+def _wheel_steps(e) -> int:
+    """Wheel event -> scroll steps (negative = up); touchpads send small deltas."""
+    num = getattr(e, "num", None)
+    if num in (4, 5):
+        return -1 if num == 4 else 1
+    return -int(e.delta / 120) or (-1 if e.delta > 0 else 1)
+
+
 class _Scrollable(tk.Frame):
+    """A vertically scrolling frame: put children in ``.inner``, then call ``fit``."""
+
     def __init__(self, master, height=300):
         super().__init__(master, bg="#F4EFE1")
-        self.canvas = tk.Canvas(self, bg="#F4EFE1", highlightthickness=0, height=height)
-        sb = tk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.canvas = tk.Canvas(self, bg="#F4EFE1", highlightthickness=0, height=height, yscrollincrement=12)
+        self.sb = tk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
         self.inner = tk.Frame(self.canvas, bg="#F4EFE1")
         self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.win, width=e.width))
-        self.canvas.configure(yscrollcommand=sb.set)
+        self.canvas.configure(yscrollcommand=self.sb.set)
+        self.sb.pack(side="right", fill="y")
         self.canvas.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-        self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-e.delta / 120), "units")
-                             if self.canvas.winfo_exists() else None)
+        root = self._root()
+        if not getattr(root, "_wheel_bound", False):  # one app-wide handler serves every _Scrollable
+            root.bind_all("<MouseWheel>", _on_wheel, add="+")
+            root.bind_all("<Button-4>", _on_wheel, add="+")
+            root.bind_all("<Button-5>", _on_wheel, add="+")
+            root._wheel_bound = True
+
+    def fit(self, max_height: int) -> None:
+        """Shrink to the content when it is short; otherwise cap at max_height and show the scrollbar."""
+        self.inner.update_idletasks()
+        need = self.inner.winfo_reqheight()
+        self.canvas.configure(height=min(need, max_height))
+        if need <= max_height:
+            self.sb.pack_forget()
+        self.canvas.yview_moveto(0)
+
+
+class _Zoomer:
+    """Window zoom: Ctrl + / Ctrl - / Ctrl 0, and Ctrl+wheel (a touchpad pinch arrives as Ctrl+wheel).
+
+    Text and panels (fonts, wrap widths, side-panel widths) scale by ``z``; the board, which already
+    fits itself to the window, magnifies by ``z`` too once z > 1 and can then be dragged or scrolled."""
+
+    MIN, MAX, STEP = 0.5, 3.0, 1.15
+
+    def __init__(self, top, boards=()):
+        self.top, self.boards, self.z = top, list(boards), 1.0
+        self._pending = False
+        top._zoomer = self
+        for seq in ("<Control-plus>", "<Control-equal>", "<Control-KP_Add>"):
+            top.bind(seq, lambda e: self.set(self.z * self.STEP))
+        for seq in ("<Control-minus>", "<Control-KP_Subtract>"):
+            top.bind(seq, lambda e: self.set(self.z / self.STEP))
+        for seq in ("<Control-0>", "<Control-KP_0>"):
+            top.bind(seq, lambda e: self.set(1.0))
+        top.bind("<Control-MouseWheel>", self._wheel)
+        top.bind("<Control-Button-4>", self._wheel)
+        top.bind("<Control-Button-5>", self._wheel)
+
+    def _wheel(self, e):
+        num = getattr(e, "num", None)
+        notches = (1 if num == 4 else -1) if num in (4, 5) else e.delta / 120  # pinch: many small deltas
+        at = None  # zoom the board around the pointer when the pinch is over it
+        for b in self.boards:
+            if b.winfo_exists() and b.winfo_containing(e.x_root, e.y_root) is b:
+                at = (b, e.x_root - b.winfo_rootx(), e.y_root - b.winfo_rooty())
+        self.set(self.z * self.STEP ** notches, at)
+        return "break"
+
+    def set(self, z: float, at=None) -> None:
+        """New zoom; ``at`` = (board, x, y) keeps that pixel of that board in place."""
+        z = max(self.MIN, min(self.MAX, z))
+        if abs(z - 1.0) < 0.005:  # undo float drift from repeated Ctrl+/Ctrl-
+            z = 1.0
+        if z == self.z:
+            return
+        self.z = z
+        for b in self.boards:
+            if b.winfo_exists():
+                b.set_zoom(z, at[1:] if at is not None and at[0] is b else None)
+        if not self._pending:  # a pinch sends a burst of events: restyle the widgets once per burst
+            self._pending = True
+            self.top.after_idle(self.apply)
+
+    def apply(self, widget=None) -> None:
+        """Scale every widget under ``widget`` (default: the window) to the current zoom.
+        Widgets made later (new move panels, popups) are picked up by calling this again."""
+        self._pending = False
+        stack = [widget or self.top]
+        while stack:
+            w = stack.pop()
+            if not w.winfo_exists():
+                continue
+            stack.extend(w.winfo_children())
+            if isinstance(w, BoardCanvas):
+                continue
+            self._scale(w)
+
+    def _scale(self, w) -> None:
+        z = self.z
+        opts = w.keys()
+        if "font" in opts:
+            if not hasattr(w, "_base_font"):
+                w._base_font = w.cget("font")
+            f = _scaled_font(w, w._base_font, z)
+            if f is not None:
+                w.configure(font=f)
+        if "wraplength" in opts and not getattr(w, "_own_wrap", False):
+            if not hasattr(w, "_base_wrap"):
+                w._base_wrap = int(float(str(w.cget("wraplength")) or 0))
+            if w._base_wrap:
+                w.configure(wraplength=int(w._base_wrap * z))
+        if isinstance(w, tk.Frame) and not isinstance(w, (tk.Canvas, _Scrollable)):
+            if not hasattr(w, "_base_width"):
+                w._base_width = int(w.cget("width"))
+            if w._base_width:
+                w.configure(width=int(w._base_width * z))
+        if isinstance(w, tk.Scale):
+            if not hasattr(w, "_base_len"):
+                w._base_len = int(w.cget("length"))
+            w.configure(length=int(w._base_len * z))
+        if isinstance(w, tk.Text):  # tag fonts (e.g. bold headers in the move list)
+            bases = w.__dict__.setdefault("_base_tags", {})
+            for tag in w.tag_names():
+                if tag not in bases:
+                    font = w.tag_cget(tag, "font")
+                    if not font:
+                        continue
+                    bases[tag] = font
+                f = _scaled_font(w, bases[tag], z)
+                if f is not None:
+                    w.tag_configure(tag, font=f)
+
+
+def _scaled_font(w, base, z):
+    """('Segoe UI', 10, 'bold') scaled by z; None for named fonts (TkDefaultFont etc.)."""
+    parts = w.tk.splitlist(base) if isinstance(base, str) else tuple(base)
+    if len(parts) < 2:
+        return None
+    try:
+        size = int(float(parts[1]))
+    except (TypeError, ValueError):
+        return None
+    new = round(abs(size) * z)
+    new = max(5, new) * (1 if size >= 0 else -1)
+    return (parts[0], new) + tuple(parts[2:])
 
 
 # ------------------------------------------------------------------ launcher
@@ -1647,6 +1923,7 @@ class Launcher:
         tk.Spinbox(box, from_=0, to=10 ** 9, textvariable=self.seed, width=10).grid(row=1, column=1, sticky="w",
                                                                                      padx=6)
         tk.Button(root, text="Watch a bot game", command=self.bot_game, **btn).pack(pady=(4, 18), padx=30)
+        _Zoomer(root)
 
     def open_log(self):
         path = filedialog.askopenfilename(filetypes=[("JSON game log", "*.json"), ("All files", "*.*")])
