@@ -66,13 +66,14 @@ Container_Research/
 ├── rust/            Rust engine, bots, batch runner and CLI (container-sim)
 │   └── src/         engine, model, bots, runner, rng, json, tests
 ├── python/          (planned) visualizer and interactive tutorial
-└── docs/tutorial/   popup tutorial script (71 steps) and its JSON export
+├── docs/tutorial/   popup tutorial script (71 steps) and its JSON export
+└── results/         strategy comparison runs (CSV + summary)
 ```
 
 ## Roadmap
 
 - [x] Rust engine (10th Anniversary rules, plus the Classic variant)
-- [ ] Starter bot strategies and comparison runs (random, producer and trader exist so far)
+- [x] Starter bot strategies and comparison runs (see [`results/strategy_summary.md`](results/strategy_summary.md))
 - [ ] Python visualizer
 - [ ] Interactive tutorial mode (script in [`docs/tutorial/`](docs/tutorial/tutorial.md))
 - [ ] Confirm board values (lot prices, building costs, scoring cards) against the physical components
