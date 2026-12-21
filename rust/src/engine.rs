@@ -3,6 +3,7 @@
 use crate::bot::Bot;
 use crate::json::Json;
 use crate::model::*;
+use crate::money::{self, Hand};
 use crate::rng::SplitMix64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,6 +95,8 @@ pub fn new_state(num_players: usize, seed: u64, options: GameOptions) -> GameSta
         factory.add(c, 2, 1);
         players.push(Player {
             cash: STARTING_CASH,
+            hand: money::STARTING_HAND,
+            bluff: if options.ruleset == Ruleset::Anniversary { money::BLUFF_CARDS } else { 0 },
             loans: 0,
             warehouses: 1,
             factories: vec![c],
@@ -142,6 +145,7 @@ pub fn new_state(num_players: usize, seed: u64, options: GameOptions) -> GameSta
         won_bank_this_turn: false,
         end_triggered: false,
         cards: cards[..n].to_vec(),
+        auction_cards: Vec::new(),
     }
 }
 
@@ -545,12 +549,12 @@ impl Game {
         let mut repaid = 0u8;
         if allow_repay {
             let r = d.repay.min(pl.loans).min((pl.cash.max(0) / LOAN_AMOUNT) as u8);
-            pl.cash -= LOAN_AMOUNT * r as i32;
+            pl.spend(LOAN_AMOUNT * r as i32);
             pl.loans -= r;
             repaid = r;
         }
         let t = d.take.min(MAX_LOANS - pl.loans);
-        pl.cash += LOAN_AMOUNT * t as i32;
+        pl.gain(LOAN_AMOUNT * t as i32);
         pl.loans += t;
         if repaid > 0 || t > 0 {
             self.log(|_| loan_event(p, t, repaid, false));
@@ -564,11 +568,11 @@ impl Game {
             if self.state.players[p].cash < 1 && self.state.players[p].loans < MAX_LOANS {
                 let pl = &mut self.state.players[p];
                 pl.loans += 1;
-                pl.cash += LOAN_AMOUNT;
+                pl.gain(LOAN_AMOUNT);
                 self.log(|_| loan_event(p, 1, 0, true));
             }
             if self.state.players[p].cash >= 1 {
-                self.state.players[p].cash -= 1;
+                self.state.players[p].spend(1);
                 self.pay_bank_cash(1);
                 paid += 1;
             } else {
@@ -701,20 +705,22 @@ impl Game {
             Action::Pass => {}
             Action::BuildWarehouse => {
                 let pl = &mut self.state.players[p];
-                pl.cash -= WAREHOUSE_COST[pl.warehouses as usize];
+                let cost = WAREHOUSE_COST[pl.warehouses as usize];
+                pl.spend(cost);
                 pl.warehouses += 1;
                 self.state.warehouses_left -= 1;
             }
             Action::BuildFactory(c) => {
                 let pl = &mut self.state.players[p];
-                pl.cash -= FACTORY_COST[pl.factories.len()];
+                let cost = FACTORY_COST[pl.factories.len()];
+                pl.spend(cost);
                 pl.factories.push(c);
                 self.state.factories_left[c] -= 1;
             }
             Action::Produce(cs) => {
                 let right = self.state.right_of(p);
-                self.state.players[p].cash -= 1;
-                self.state.players[right].cash += 1;
+                let wage = self.state.players[p].spend(1);
+                self.state.players[right].gain_cards(&wage);
                 for &c in &cs {
                     self.state.supply[c] -= 1;
                     self.state.players[p].factory.add(c, 0, 1);
@@ -730,8 +736,8 @@ impl Game {
                 for g in &items {
                     let cost = g.price as i32 * g.count as i32;
                     self.state.players[seller].factory.remove(g.colour, g.price, g.count);
-                    self.state.players[seller].cash += cost;
-                    self.state.players[p].cash -= cost;
+                    let paid = self.state.players[p].spend(cost);
+                    self.state.players[seller].gain_cards(&paid);
                     self.state.players[p].harbor.add(g.colour, 0, g.count);
                 }
                 self.reprice(p, District::Harbor);
@@ -795,8 +801,8 @@ impl Game {
         for g in items {
             let cost = g.price as i32 * g.count as i32;
             self.state.players[seller].harbor.remove(g.colour, g.price, g.count);
-            self.state.players[seller].cash += cost;
-            self.state.players[p].cash -= cost;
+            let paid = self.state.players[p].spend(cost);
+            self.state.players[seller].gain_cards(&paid);
             self.state.players[p].cargo[g.colour] += g.count;
         }
     }
@@ -871,7 +877,7 @@ impl Game {
             outbid = Some(a.holder);
             let q = &mut self.state.players[a.holder];
             match a.lot {
-                BankLot::Container(_) => q.cash += a.bid as i32,
+                BankLot::Container(_) => q.gain_cards(&a.cards),
                 BankLot::Cash(_) => {
                     for &(d, c, pr) in &a.reserved {
                         match d {
@@ -883,8 +889,9 @@ impl Game {
             }
         }
         let mut reserved = Vec::new();
+        let mut cards: Hand = [0; 5];
         match lot {
-            BankLot::Container(_) => self.state.players[p].cash -= bid as i32,
+            BankLot::Container(_) => cards = self.state.players[p].spend(bid as i32),
             BankLot::Cash(_) => {
                 let pl = &self.state.players[p];
                 let mut available: Vec<Asset> =
@@ -921,7 +928,7 @@ impl Game {
             }
         }
         let res_json = reserved_json(&reserved);
-        self.state.bank.as_mut().unwrap().auctions.push(BankAuction { lot, holder: p, bid, reserved });
+        self.state.bank.as_mut().unwrap().auctions.push(BankAuction { lot, holder: p, bid, reserved, cards });
         self.log(|_| {
             Json::obj(vec![
                 ("type", Json::s("bank_bid")),
@@ -954,7 +961,7 @@ impl Game {
             }
             BankLot::Cash(i) => {
                 let amt = std::mem::take(&mut self.state.bank.as_mut().unwrap().cash_lots[i]);
-                self.state.players[h].cash += amt;
+                self.state.players[h].gain(amt);
                 gained = Json::Int(amt as i64);
                 let cols: Vec<Colour> = a.reserved.iter().map(|r| r.1).collect();
                 self.pay_bank_containers(&cols);
@@ -978,6 +985,10 @@ impl Game {
         let lot = Lot { seller, containers: self.state.players[seller].cargo };
         let classic = self.state.options.ruleset == Ruleset::Classic;
         let mut bids: Vec<(usize, i32)> = Vec::new();
+        // Facedown bids: money cards (kept in hand until paid) plus $0 bluff cards.
+        let mut bid_hands: Vec<Hand> = vec![[0; 5]; n];
+        let mut bluffs: Vec<(usize, i32)> = Vec::new();
+        self.state.auction_cards.clear();
         for k in 1..n {
             let b = (seller + k) % n;
             self.loans(b, false);
@@ -987,11 +998,30 @@ impl Game {
             };
             let cash = self.state.players[b].cash.max(0);
             let min = if classic && cash >= 1 { 1 } else { 0 };
-            bids.push((b, raw.clamp(min, cash)));
+            let amount = raw.clamp(min, cash);
+            let (makeup, bl) = {
+                let view = PlayerView::new(&self.state, b);
+                let m = self.bots[b].bid_makeup(&view, &lot, amount);
+                let bl = self.bots[b].auction_bluffs(&view, &lot, amount);
+                (m, bl)
+            };
+            let pl = &mut self.state.players[b];
+            let cards = match makeup {
+                Some(m) if money::contains(&pl.hand, &m) && money::value(&m) == amount => m,
+                _ => money::make_change(&mut pl.hand, amount),
+            };
+            let bl = bl.min(pl.bluff);
+            bid_hands[b] = cards;
+            bids.push((b, amount));
+            bluffs.push((b, bl as i32));
+            self.state.auction_cards.push((b, money::count(&cards) + bl as u32));
         }
+        let bid_cards: Vec<(usize, i32)> = self.state.auction_cards.iter().map(|&(b, c)| (b, c as i32)).collect();
         let top = bids.iter().map(|x| x.1).max().unwrap();
         let tied: Vec<usize> = bids.iter().filter(|x| x.1 == top).map(|x| x.0).collect();
         let mut extras: Vec<(usize, i32)> = Vec::new();
+        let mut extra_cards: Vec<(usize, i32)> = Vec::new();
+        let mut extra_hands: Vec<Hand> = vec![[0; 5]; n];
         let (winner, price) = if tied.len() == 1 {
             (tied[0], top)
         } else {
@@ -1001,8 +1031,22 @@ impl Game {
                     self.bots[t].tiebreak_extra(&view, &lot, top)
                 };
                 let room = (self.state.players[t].cash - top).max(0);
-                extras.push((t, e.clamp(0, room)));
+                let e = e.clamp(0, room);
+                // Bluff cards come back after the reveal and may be reused in the runoff.
+                let bl = {
+                    let view = PlayerView::new(&self.state, t);
+                    self.bots[t].tiebreak_bluffs(&view, &lot, top, e)
+                };
+                let pl = &mut self.state.players[t];
+                let bl = bl.min(pl.bluff);
+                let mut rest = money::sub(&pl.hand, &bid_hands[t]);
+                let cards = money::make_change(&mut rest, e);
+                pl.hand = money::add(&bid_hands[t], &rest);
+                extra_hands[t] = cards;
+                extras.push((t, e));
+                extra_cards.push((t, (money::count(&cards) + bl as u32) as i32));
             }
+            self.state.auction_cards = extra_cards.iter().map(|&(t, c)| (t, c as u32)).collect();
             let top2 = extras.iter().map(|x| x.1).max().unwrap();
             let tied2: Vec<usize> = extras.iter().filter(|x| x.1 == top2).map(|x| x.0).collect();
             let w = if tied2.len() == 1 {
@@ -1027,12 +1071,16 @@ impl Game {
         let cargo = std::mem::take(&mut self.state.players[seller].cargo);
         let receiver = if accept { winner } else { seller };
         if accept {
-            self.state.players[winner].cash -= price;
-            self.state.players[seller].cash += 2 * price;
+            // The winner's bid cards go to the deliverer; the Bank adds the same amount.
+            let paid = money::add(&bid_hands[winner], &extra_hands[winner]);
+            self.state.players[winner].pay_cards(&paid);
+            self.state.players[seller].gain_cards(&paid);
+            self.state.players[seller].gain(price);
         } else {
-            self.state.players[seller].cash -= price;
+            self.state.players[seller].spend(price);
             self.pay_bank_cash(price);
         }
+        self.state.auction_cards.clear();
         for (c, &k) in cargo.iter().enumerate() {
             self.state.players[receiver].island[c] += k;
         }
@@ -1043,6 +1091,9 @@ impl Game {
                 ("lot", Json::arr_int(cargo.iter().map(|&x| x as i64))),
                 ("bids", pairs_json(&bids)),
                 ("extras", pairs_json(&extras)),
+                ("bid_cards", pairs_json(&bid_cards)),
+                ("bluffs", pairs_json(&bluffs)),
+                ("extra_cards", pairs_json(&extra_cards)),
                 ("winner", Json::Int(winner as i64)),
                 ("price", Json::Int(price as i64)),
                 ("accepted", Json::Bool(accept)),
@@ -1118,6 +1169,8 @@ pub fn snapshot(st: &GameState) -> Json {
         .map(|pl| {
             Json::obj(vec![
                 ("cash", Json::Int(pl.cash as i64)),
+                ("hand", Json::arr_int(pl.hand.iter().map(|&x| x as i64))),
+                ("bluff", Json::Int(pl.bluff as i64)),
                 ("loans", Json::Int(pl.loans as i64)),
                 ("warehouses", Json::Int(pl.warehouses as i64)),
                 ("factories", Json::Arr(pl.factories.iter().map(|&c| Json::s(colour_name(c))).collect())),
