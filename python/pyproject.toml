@@ -1,0 +1,20 @@
+[project]
+name = "container_sim"
+version = "0.1.0"
+description = "Simulator for the board game Container (10th Anniversary rules + Classic variant), rule-equivalent to the Rust engine"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+plot = ["matplotlib"]
+test = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["container_sim"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
