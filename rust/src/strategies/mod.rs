@@ -7,6 +7,7 @@
 //! | shipper   | small production base, mostly sails: buys 3-5 cheap containers and delivers |
 //! | collector | auction-aggressive: bids ~90% of its card value, takes cheap Bank lots |
 //! | balanced  | greedy one-step lookahead over every legal action |
+//! | sociable  | keeps goods and money moving for the whole table (see `fun_experiments`) |
 //!
 //! Shared rules (see `common`): delivery bid = card value of the load x aggression - $1;
 //! as deliverer accept unless the load is worth more than 3x the top bid to me; loans only to
@@ -17,6 +18,7 @@ pub mod collector;
 pub mod common;
 pub mod producer;
 pub mod shipper;
+pub mod social;
 pub mod trader;
 
 #[cfg(test)]
@@ -33,6 +35,7 @@ pub fn make_strategy(name: &str) -> Option<Box<dyn Bot>> {
         "shipper" => Some(Box::new(shipper::Shipper)),
         "collector" => Some(Box::new(collector::Collector)),
         "balanced" => Some(Box::new(balanced::Balanced)),
+        "sociable" => Some(Box::new(social::Social(social::Style::SOCIABLE))),
         _ => None,
     }
 }
